@@ -140,6 +140,14 @@ const wifi = new Command()
             ].join(" && "),
         )
     })
+    .command("boot-driver", "Set up the NEXT boot (only) to use a driver build (dir: .ko files + load_order [+ firmware/]); doesn't reboot")
+    .arguments("<dir:string>")
+    .action(async ({ host, password }, dir) => {
+        await pushFailsafe(host, password)
+        await $`rsync -a --delete ${dir}/ ${host}:/tmp/r1wifi_boot_driver/`
+        await sudo(host, password, `${R1_DIR}/failsafe.sh boot_driver /tmp/r1wifi_boot_driver && systemctl is-enabled r1wifi-oneshot.service && cat /etc/modprobe.d/r1wifi-oneshot.conf`)
+        console.log("set up; it takes effect on the next reboot only (r1tool wifi sudo systemctl reboot)")
+    })
     .command("test-timer", "Prove a root timer fires unattended: the reboot timer's mechanism, running `touch` instead")
     .action(async ({ host, password }) => {
         await sudo(
@@ -249,7 +257,7 @@ const wifi = new Command()
     .option("--iperf <path:string>", "iperf3 binary on the client", { default: "iperf3" })
     .action(async ({ host, seconds, target, from, parallel, iperf }) => {
         target ??= (await ssh(host, "ip -4 -o addr show wlan0 | awk '{print $4}' | cut -d/ -f1").text()).trim()
-        await ssh(host, "pkill -x iperf3; iperf3 -s -D -1 >/dev/null 2>&1; sleep 0.5").noThrow()
+        await ssh(host, "iperf3 -s -D -1 >/dev/null 2>&1; sleep 0.5").noThrow()
         const client = (reverse) => {
             const cmd = `${iperf} -c ${target} -t ${seconds} -P ${parallel} -J ${reverse ? "-R" : ""}`
             return from ? ssh(from, cmd) : $.raw`${cmd}`

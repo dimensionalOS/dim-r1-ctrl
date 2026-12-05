@@ -83,6 +83,8 @@ snapshot() {
         [ -r $PROC/$knob ] && cat $PROC/$knob > $SNAP/proc_$knob
     done
     iw dev $IFACE get power_save | awk '{print $3}' > $SNAP/power_save
+    # the boot line sets firmware_class.path=/etc/firmware; try_driver rtw88 points it elsewhere
+    cat /sys/module/firmware_class/parameters/path > $SNAP/firmware_path
     iw dev $IFACE link > $SNAP/link
     date -u +%FT%TZ > $SNAP/done
     log "snapshot: modules=$(tr '\n' ' ' < $SNAP/modules) ampdu=$(cat $SNAP/proc_ampdu_enable 2>/dev/null) ps=$(cat $SNAP/power_save)"
@@ -107,7 +109,7 @@ restore() {
         # rmmod too: a build loaded with insmod isn't in modprobe's index
         for m in $OTHER_DRIVERS; do modprobe -r "$m" 2>/dev/null || rmmod "$m" 2>/dev/null; done
         modprobe -r $ORIG_DRIVER 2>/dev/null || rmmod $ORIG_DRIVER 2>/dev/null
-        echo -n "" > /sys/module/firmware_class/parameters/path
+        [ -f $SNAP/firmware_path ] && echo -n "$(cat $SNAP/firmware_path)" > /sys/module/firmware_class/parameters/path
         modprobe $ORIG_DRIVER
         rm -f $DIR/driver_params_changed
         for _ in $(seq 30); do
@@ -257,6 +259,59 @@ doctor() {
     done
 }
 
+# Next boot only: start with another driver build instead of the stock one (a live swap wedges this chip). The boot's
+# first step deletes the setup again, so any later boot is stock; if Wi-Fi isn't up 5 min in, that boot reboots.
+#   boot_driver <dir>   dir has the .ko files and load_order (one file name per line), optional firmware/
+BOOT_DIR=/home/nvidia/r1wifi_drivers
+boot_driver() {
+    local dir=$1
+    [ -f "$dir/load_order" ] || { echo "$dir/load_order missing" >&2; return 1; }
+    rm -rf $BOOT_DIR/next && mkdir -p $BOOT_DIR && cp -r "$dir" $BOOT_DIR/next && cp "$0" $BOOT_DIR/failsafe.sh
+    printf 'blacklist %s\ninstall %s /bin/false\n' $ORIG_DRIVER $ORIG_DRIVER > /etc/modprobe.d/r1wifi-oneshot.conf
+    cat > /etc/systemd/system/r1wifi-oneshot.service <<EOF
+[Unit]
+Description=r1tool: this boot only, load the Wi-Fi driver in $BOOT_DIR/next (deletes itself first)
+DefaultDependencies=no
+After=local-fs.target
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=$BOOT_DIR/failsafe.sh boot_driver_run
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload && systemctl enable r1wifi-oneshot.service
+    log "boot_driver: next boot loads $(tr '\n' ' ' < $BOOT_DIR/next/load_order)from $BOOT_DIR/next"
+}
+
+boot_driver_run() {
+    # undo the setup before anything can go wrong, so the boot after this one is stock
+    rm -f /etc/modprobe.d/r1wifi-oneshot.conf /etc/systemd/system/r1wifi-oneshot.service
+    rm -f /etc/systemd/system/multi-user.target.wants/r1wifi-oneshot.service
+    systemctl daemon-reload
+    log "boot_driver_run: setup removed; loading $(tr '\n' ' ' < $BOOT_DIR/next/load_order)"
+    [ -d $BOOT_DIR/next/firmware ] && echo -n "$BOOT_DIR/next/firmware" > /sys/module/firmware_class/parameters/path
+    modprobe cfg80211
+    modprobe mac80211
+    while read -r ko; do
+        [ -n "$ko" ] && { insmod "$BOOT_DIR/next/$ko" || log "boot_driver_run: insmod $ko failed"; }
+    done < $BOOT_DIR/next/load_order
+    log_kernel
+    systemd-run --quiet --collect --unit=r1wifi-bootcheck --on-active=5min $BOOT_DIR/failsafe.sh boot_driver_check
+}
+
+boot_driver_check() {
+    if online; then
+        log "boot_driver_check: online with $(lsmod | awk '{print $1}' | grep -E '^rtw' | tr '\n' ' '): $(iw dev $IFACE link | grep -E 'rx bitrate|tx bitrate' | tr -s '\t\n' '  ')"
+    else
+        log_state "boot_driver_check: offline"
+        log "boot_driver_check: offline 5 min after boot -> reboot (the next boot is stock)"
+        systemctl reboot
+    fi
+}
+
 status() {
     echo "snapshot: $(cat $SNAP/done 2>/dev/null || echo none)"
     echo "keepalive age: $(( $(date +%s) - $(stat -c %Y $DIR/keepalive 2>/dev/null || date +%s) ))s"
@@ -275,5 +330,8 @@ case "${1:-status}" in
     status) status ;;
     try_driver) shift; try_driver "$@" ;;
     doctor) doctor ;;
+    boot_driver) boot_driver "$2" ;;
+    boot_driver_run) boot_driver_run ;;
+    boot_driver_check) boot_driver_check ;;
     *) echo "usage: $0 snapshot|restore|watchdog [ttl]|status|try_driver vendor|rtw88 <dir> [params]" >&2; exit 2 ;;
 esac
