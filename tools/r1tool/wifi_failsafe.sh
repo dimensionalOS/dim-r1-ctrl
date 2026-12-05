@@ -1,0 +1,279 @@
+#!/bin/bash
+# Runs ON the R1, as root, from /run/r1wifi (tmpfs: gone on reboot, like every change it guards).
+# r1tool copies it there; nothing here writes under /etc or survives a reboot.
+#   snapshot    record the Wi-Fi state to go back to (only once per arm; a re-arm keeps the first)
+#   restore     put the recorded state back: driver, its proc knobs, power save, the NM connection
+#   watchdog    loop: no keepalive for TTL s -> restore; still offline 120 s later -> reboot
+#   status      what's recorded, what's live
+set -u
+DIR=/run/r1wifi
+SNAP=$DIR/original
+IFACE=wlan0
+CONN_UUID=c03195d7-8ad7-45b3-872d-63bf166412bf
+ORIG_DRIVER=rtl8822ce
+OTHER_DRIVERS="rtw88_8822ce rtw88_8822c rtw88_pci rtw88_core rtw89_8852ce"
+PROC=/proc/net/rtl88x2ce/$IFACE
+
+# the log also goes to the home folder: /run is wiped by the reboot it may end in, and this R1 keeps no journal across boots
+PERSIST=/home/nvidia/r1wifi_logs
+log() {
+    echo "$(date -u +%FT%TZ) $*" | tee -a $DIR/log >> $PERSIST/log
+    logger -t r1wifi "$*"
+}
+
+# kernel messages since the last call, into the persistent log (driver unload/load trouble shows up here)
+log_kernel() {
+    dmesg --time-format iso | tail -n 40 | grep -i -E "rtl|rtw|8822|wlan|pci|hung|blocked|call trace|oops" >> $PERSIST/log
+}
+
+# everything about the Wi-Fi device's state, for when it doesn't come back
+log_state() {
+    {
+        echo "--- state ($1) $(date -u +%FT%TZ)"
+        rfkill list 2>&1
+        ip -br link 2>&1 | grep -E "wlan|p2p"
+        iw dev 2>&1
+        nmcli -t dev 2>&1 | grep -E "wifi|wlan"
+        nmcli -t -f NAME,DEVICE con show --active 2>&1
+        systemctl is-active NetworkManager wpa_supplicant 2>&1 | tr '\n' ' '; echo
+        journalctl -u NetworkManager -u wpa_supplicant --since "-3min" --no-pager 2>&1 | tail -n 25
+        dmesg --time-format iso 2>&1 | tail -n 25
+    } >> $PERSIST/log
+}
+
+# the usual reasons a reloaded driver stays down, tried in order until it's online
+reconnect_hard() {
+    nmcli --wait 30 connection up uuid $CONN_UUID ifname $IFACE >> $PERSIST/log 2>&1 && online && return 0
+    log "reconnect: rfkill unblock + nmcli device set managed"
+    rfkill unblock wifi
+    nmcli device set $IFACE managed yes >> $PERSIST/log 2>&1
+    nmcli --wait 30 connection up uuid $CONN_UUID ifname $IFACE >> $PERSIST/log 2>&1 && online && return 0
+    log "reconnect: restarting wpa_supplicant and NetworkManager"
+    systemctl restart wpa_supplicant NetworkManager
+    sleep 10
+    nmcli --wait 30 connection up uuid $CONN_UUID ifname $IFACE >> $PERSIST/log 2>&1 && online && return 0
+    return 1
+}
+
+# a reboot that fires unless cancelled: armed before any step that could hang (a stuck rmmod would block the restore)
+arm_quick_reboot() {
+    systemctl stop r1wifi-quickreboot.timer 2>/dev/null
+    systemd-run --quiet --collect --unit=r1wifi-quickreboot --on-active="$1" --timer-property=AccuracySec=1s /bin/systemctl reboot
+    log "quick reboot armed: $1"
+}
+cancel_quick_reboot() {
+    systemctl stop r1wifi-quickreboot.timer 2>/dev/null && log "quick reboot cancelled"
+}
+
+online() {
+    local gw
+    gw=$(ip route show default dev $IFACE 2>/dev/null | awk '{print $3; exit}')
+    [ -n "$gw" ] && ping -I $IFACE -c 1 -W 2 "$gw" >/dev/null 2>&1 && return 0
+    ping -I $IFACE -c 1 -W 2 1.1.1.1 >/dev/null 2>&1
+}
+
+snapshot() {
+    mkdir -p $SNAP
+    if [ -f $SNAP/done ]; then
+        log "snapshot kept (taken $(cat $SNAP/done))"
+        return
+    fi
+    lsmod | awk '{print $1}' | grep -x -E "rtl8822ce|rtw88_.*|rtw89_.*" > $SNAP/modules
+    for knob in ampdu_enable; do
+        [ -r $PROC/$knob ] && cat $PROC/$knob > $SNAP/proc_$knob
+    done
+    iw dev $IFACE get power_save | awk '{print $3}' > $SNAP/power_save
+    iw dev $IFACE link > $SNAP/link
+    date -u +%FT%TZ > $SNAP/done
+    log "snapshot: modules=$(tr '\n' ' ' < $SNAP/modules) ampdu=$(cat $SNAP/proc_ampdu_enable 2>/dev/null) ps=$(cat $SNAP/power_save)"
+}
+
+restore() {
+    [ -f $SNAP/done ] || { log "restore: no snapshot, nothing to do"; return 1; }
+    # one driver change at a time: the watchdog and a try_driver can both decide to restore
+    exec 9>$DIR/lock
+    flock 9
+    log "restore: start"
+    local reload=0
+    for m in $OTHER_DRIVERS; do
+        if lsmod | awk '{print $1}' | grep -qx "$m"; then
+            reload=1
+        fi
+    done
+    lsmod | awk '{print $1}' | grep -qx $ORIG_DRIVER || reload=1
+    [ -f $DIR/driver_params_changed ] && reload=1
+    if [ $reload = 1 ]; then
+        log "restore: reloading $ORIG_DRIVER (unloading: $(lsmod | awk '{print $1}' | grep -x -E 'rtl8822ce|rtw.*' | tr '\n' ' '))"
+        # rmmod too: a build loaded with insmod isn't in modprobe's index
+        for m in $OTHER_DRIVERS; do modprobe -r "$m" 2>/dev/null || rmmod "$m" 2>/dev/null; done
+        modprobe -r $ORIG_DRIVER 2>/dev/null || rmmod $ORIG_DRIVER 2>/dev/null
+        echo -n "" > /sys/module/firmware_class/parameters/path
+        modprobe $ORIG_DRIVER
+        rm -f $DIR/driver_params_changed
+        for _ in $(seq 30); do
+            ip link show $IFACE >/dev/null 2>&1 && break
+            sleep 1
+        done
+    fi
+    for f in $SNAP/proc_*; do
+        [ -f "$f" ] || continue
+        knob=${f#$SNAP/proc_}
+        [ -w $PROC/$knob ] && echo "$(cat $f)" > $PROC/$knob
+    done
+    iw dev $IFACE set power_save "$(cat $SNAP/power_save)" 2>/dev/null
+    # drop any `nmcli connection modify --temporary` by re-reading the saved profile, then reconnect
+    nmcli connection load /etc/NetworkManager/system-connections/dimensional-wpa2.nmconnection
+    reconnect_hard || log_state "restore: still offline"
+    systemctl start arc-net-watchdog.timer 2>/dev/null
+    log "restore: done, link: $(iw dev $IFACE link | grep -E 'rx bitrate|SSID' | tr -s '\t\n' '  ')"
+    flock -u 9
+}
+
+watchdog() {
+    local ttl=${1:-150}
+    log "watchdog: armed, ttl ${ttl}s"
+    touch $DIR/keepalive
+    while true; do
+        sleep 5
+        if [ -f $DIR/disarm ]; then
+            rm -f $DIR/disarm
+            log "watchdog: disarmed"
+            exit 0
+        fi
+        local age=$(( $(date +%s) - $(stat -c %Y $DIR/keepalive) ))
+        if [ $age -gt "$ttl" ]; then
+            log "watchdog: no keepalive for ${age}s -> restore (reboot in 4 min unless back online)"
+            arm_quick_reboot 4min
+            restore
+            log_kernel
+            for _ in $(seq 24); do
+                if online; then
+                    cancel_quick_reboot
+                    log "watchdog: online after restore; watchdog done"
+                    exit 0
+                fi
+                sleep 5
+            done
+            log "watchdog: still offline 120 s after restore -> reboot now"
+            systemctl reboot
+            exit 0
+        fi
+    done
+}
+
+# WARNING (2026-12-05): on the R1 a live unload/reload of this chip's driver leaves it unable to scan until a hardware
+# watchdog reset; only use this when a reboot is acceptable.
+# Swap in another driver build from $2 (a dir of .ko files, loaded with insmod: nothing installed), then give it 90 s to get
+# back online; if it doesn't, restore. Runs as its own root unit so a dropped ssh can't leave it half done.
+#   try_driver vendor <dir> [module params...]   dir/rtl8822ce.ko
+#   try_driver rtw88  <dir>                      dir/rtw88_{core,pci,8822c,8822ce}.ko, firmware in dir/firmware/rtw88/
+try_driver() {
+    local kind=$1 dir=$2
+    shift 2
+    touch $DIR/driver_params_changed
+    log "try_driver: $kind from $dir $*"
+    arm_quick_reboot 6min
+    exec 9>$DIR/lock
+    flock 9
+    log "try_driver: unloading"
+    modprobe -r $ORIG_DRIVER || rmmod $ORIG_DRIVER
+    for m in $OTHER_DRIVERS; do modprobe -r "$m" 2>/dev/null || rmmod "$m" 2>/dev/null; done
+    log "try_driver: unloaded: $(lsmod | awk '{print $1}' | grep -x -E 'rtl8822ce|rtw.*' | tr '\n' ' ')"
+    log_kernel
+    if [ "$kind" = stock ]; then
+        modprobe $ORIG_DRIVER
+    elif [ "$kind" = vendor ]; then
+        # modprobe -r of the stock driver also drops cfg80211, which the build needs
+        modprobe cfg80211
+        insmod "$dir/rtl8822ce.ko" "$@"
+    else
+        [ -d "$dir/firmware" ] && echo -n "$dir/firmware" > /sys/module/firmware_class/parameters/path
+        modprobe mac80211
+        for m in rtw88_core rtw88_pci rtw88_8822c rtw88_8822ce; do
+            insmod "$dir/$m.ko" || log "try_driver: insmod $m failed"
+        done
+    fi
+    log "try_driver: loaded: $(lsmod | awk '{print $1}' | grep -x -E 'rtl8822ce|rtw.*' | tr '\n' ' ')"
+    log_kernel
+    for _ in $(seq 30); do
+        ip link show $IFACE >/dev/null 2>&1 && break
+        sleep 1
+    done
+    log_state "try_driver: loaded"
+    reconnect_hard || log_state "try_driver: reconnect failed"
+    for _ in $(seq 9); do
+        if online; then
+            cancel_quick_reboot
+            flock -u 9
+            log "try_driver: online with $kind: $(iw dev $IFACE link | grep -E 'SSID|rx bitrate|tx bitrate' | tr -s '\t\n' '  ')"
+            return 0
+        fi
+        sleep 5
+    done
+    log "try_driver: $kind not online after 90 s -> restore"
+    log_kernel
+    flock -u 9
+    restore
+    log_kernel
+    online && cancel_quick_reboot
+}
+
+# The overnight failure: the AP keeps sending to the R1 at VHT MCS0 on one stream for hours, retransmitting frames the R1
+# already has (its Block Acks aren't taking), until a reassociation. Watch for it; when it shows, save the driver's view,
+# then try the cheapest fix first and log which one worked: reset the Block Ack sessions, then reassociate.
+doctor() {
+    local period=30 stuck=0 episode=0
+    log "doctor: watching"
+    while true; do
+        sleep $period
+        if iw dev $IFACE link | grep -q -E "rx bitrate: .*VHT-MCS 0 .*VHT-NSS 1"; then
+            stuck=$((stuck + 1))
+        else
+            stuck=0
+        fi
+        [ $stuck -lt 4 ] && continue
+        episode=$((episode + 1))
+        local diag=$PERSIST/stuck_$(date -u +%Y%m%dT%H%M%SZ)
+        mkdir -p $diag
+        for f in rx_signal rx_stat trx_info rx_logs all_sta_info sta_tp_info btcoex rx_ampdu; do
+            cat $PROC/$f > $diag/$f.txt 2>&1
+        done
+        iw dev $IFACE link > $diag/link.txt
+        log "doctor: stuck for $((stuck * period)) s (episode $episode), diagnostics in $diag; resetting Block Ack sessions"
+        echo 0 > $PROC/rx_ampdu
+        sleep 2
+        echo 255 > $PROC/rx_ampdu
+        sleep 60
+        if ! iw dev $IFACE link | grep -q -E "rx bitrate: .*VHT-MCS 0 .*VHT-NSS 1"; then
+            log "doctor: Block Ack reset fixed it: $(iw dev $IFACE link | grep 'rx bitrate')"
+            stuck=0
+            continue
+        fi
+        log "doctor: still stuck after the Block Ack reset; reassociating"
+        nmcli --wait 30 connection up uuid $CONN_UUID ifname $IFACE >> $PERSIST/log 2>&1
+        sleep 60
+        log "doctor: after reassociation: $(iw dev $IFACE link | grep 'rx bitrate')"
+        stuck=0
+    done
+}
+
+status() {
+    echo "snapshot: $(cat $SNAP/done 2>/dev/null || echo none)"
+    echo "keepalive age: $(( $(date +%s) - $(stat -c %Y $DIR/keepalive 2>/dev/null || date +%s) ))s"
+    echo "modules: $(lsmod | awk '{print $1}' | grep -x -E 'rtl8822ce|rtw88_.*|rtw89_.*' | tr '\n' ' ')"
+    echo "ampdu_enable: $(cat $PROC/ampdu_enable 2>/dev/null || echo n/a)  power_save: $(iw dev $IFACE get power_save | awk '{print $3}')"
+    iw dev $IFACE link | grep -E "SSID|freq|signal|bitrate" | sed 's/^\s*/link: /'
+    systemctl list-units --no-pager --no-legend 'r1wifi-*' | sed 's/^/unit: /'
+    systemctl list-timers --no-pager --no-legend 'r1wifi-*' | sed 's/^/timer: /'
+}
+
+mkdir -p $DIR $PERSIST
+case "${1:-status}" in
+    snapshot) snapshot ;;
+    restore) restore ;;
+    watchdog) watchdog "${2:-150}" ;;
+    status) status ;;
+    try_driver) shift; try_driver "$@" ;;
+    doctor) doctor ;;
+    *) echo "usage: $0 snapshot|restore|watchdog [ttl]|status|try_driver vendor|rtw88 <dir> [params]" >&2; exit 2 ;;
+esac
