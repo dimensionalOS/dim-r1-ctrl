@@ -17,6 +17,7 @@ const { options } = await new Command()
     })
     .option("--log <file:string>", "JSONL log", { required: true })
     .option("--until <iso:string>", "stop after this time", { required: true })
+    .option("--no-roam", "skip the step that moves the R1 to the other mesh node (keeps one long association)")
     .parse(Deno.args)
 
 const port = 5230
@@ -70,6 +71,9 @@ let round = 0
 while (Date.now() < until) {
     round++
     for (const [kind, minutes, run] of steps) {
+        if (options.roam === false && kind.startsWith("other_mesh_node")) {
+            continue
+        }
         if (Date.now() >= until) {
             break
         }
