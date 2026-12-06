@@ -148,6 +148,34 @@ const wifi = new Command()
         await sudo(host, password, `${R1_DIR}/failsafe.sh boot_driver /tmp/r1wifi_boot_driver && systemctl is-enabled r1wifi-oneshot.service && cat /etc/modprobe.d/r1wifi-oneshot.conf`)
         console.log("set up; it takes effect on the next reboot only (r1tool wifi sudo systemctl reboot)")
     })
+    .command("record", "Start (or restart) the R1-side recorder: one JSON line every 10 s into ~/r1wifi_logs/record_<day>.jsonl")
+    .action(async ({ host, password }) => {
+        await pushFailsafe(host, password)
+        await sudo(
+            host,
+            password,
+            `systemctl stop r1wifi-record.service 2>/dev/null; systemctl reset-failed r1wifi-record 2>/dev/null; systemd-run --quiet --collect --unit=r1wifi-record ${R1_DIR}/failsafe.sh record 10 && systemctl is-active r1wifi-record`,
+        )
+    })
+    .command("persist-driver", "Install a driver build for every boot (stock kept as rtl8822ce.ko.stock next to it); --undo puts stock back. Takes effect at the next boot")
+    .arguments("[ko:string]")
+    .option("--undo", "restore the stock module")
+    .action(async ({ host, password, undo }, ko) => {
+        const dir = "/lib/modules/5.15.136-rt-tegra/updates/drivers/net/wireless/realtek/rtl8822ce"
+        if (undo) {
+            await sudo(host, password, `test -f ${dir}/rtl8822ce.ko.stock && mv -f ${dir}/rtl8822ce.ko.stock ${dir}/rtl8822ce.ko && depmod -a && modinfo -F srcversion ${dir}/rtl8822ce.ko`)
+            return
+        }
+        if (!ko) {
+            throw new Error("give the .ko to install")
+        }
+        await $`scp -q ${ko} ${host}:/tmp/rtl8822ce.persist.ko`
+        await sudo(
+            host,
+            password,
+            `test -f ${dir}/rtl8822ce.ko.stock || cp -p ${dir}/rtl8822ce.ko ${dir}/rtl8822ce.ko.stock; install -m 644 /tmp/rtl8822ce.persist.ko ${dir}/rtl8822ce.ko && depmod -a && echo "installed: $(modinfo -F srcversion ${dir}/rtl8822ce.ko) (stock backup: $(modinfo -F srcversion ${dir}/rtl8822ce.ko.stock))"`,
+        )
+    })
     .command("test-timer", "Prove a root timer fires unattended: the reboot timer's mechanism, running `touch` instead")
     .action(async ({ host, password }) => {
         await sudo(
