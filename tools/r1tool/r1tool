@@ -298,9 +298,43 @@ const wifi = new Command()
         console.log(JSON.stringify({ toward_r1_mbps: Number(toward), from_r1_mbps: Number(from_r1), link: link.trim() }))
     })
 
+const setup = new Command()
+    .description("Set the R1 up: installs the fixed Wi-Fi driver from github.com/jeff-hykin/r1-rtl8822ce for every boot (stock kept as a backup); --undo puts stock back. Takes effect at the next boot")
+    .option("--undo", "put the stock driver back")
+    .action(async ({ host, password, undo }) => {
+        const dir = "/lib/modules/5.15.136-rt-tegra/updates/drivers/net/wireless/realtek/rtl8822ce"
+        if (undo) {
+            await sudo(host, password, `test -f ${dir}/rtl8822ce.ko.stock && mv -f ${dir}/rtl8822ce.ko.stock ${dir}/rtl8822ce.ko && depmod -a && echo "stock back: $(modinfo -F srcversion ${dir}/rtl8822ce.ko) (next boot)"`)
+            return
+        }
+        const kernel = (await ssh(host, "uname -r").text()).trim()
+        const installed = (await ssh(host, `modinfo -F version ${dir}/rtl8822ce.ko`).text()).trim()
+        if (kernel != "5.15.136-rt-tegra" || !installed.startsWith("v5.14.0.4-250")) {
+            throw new Error(`the fixed driver is built for kernel 5.15.136-rt-tegra with rtl8822ce v5.14.0.4-250; this R1 has ${kernel}, ${installed}`)
+        }
+        // the module the fix was tested with, checked against the repo's SHA256SUMS
+        const base = "https://raw.githubusercontent.com/jeff-hykin/r1-rtl8822ce/main/prebuilt"
+        const name = "rtl8822ce-5.15.136-rt-tegra-v5.14.0.4-250-keepbss.ko"
+        const tmp = await Deno.makeTempDir()
+        await $`curl -fsSL -o ${tmp}/${name} ${base}/${name}`
+        const sums = await $`curl -fsSL ${base}/SHA256SUMS`.text()
+        const want = sums.split("\n").find((line) => line.endsWith(name))?.split(/\s+/)[0]
+        const got = (await $`shasum -a 256 ${tmp}/${name}`.text()).split(/\s+/)[0]
+        if (!want || want != got) {
+            throw new Error(`checksum mismatch for ${name}: ${got} vs ${want}`)
+        }
+        await $`scp -q ${tmp}/${name} ${host}:/tmp/rtl8822ce.persist.ko`
+        await sudo(
+            host,
+            password,
+            `test -f ${dir}/rtl8822ce.ko.stock || cp -p ${dir}/rtl8822ce.ko ${dir}/rtl8822ce.ko.stock; install -m 644 /tmp/rtl8822ce.persist.ko ${dir}/rtl8822ce.ko && depmod -a && echo "installed fixed driver $(modinfo -F srcversion ${dir}/rtl8822ce.ko) for the next boot (stock backup $(strings ${dir}/rtl8822ce.ko.stock | sed -n "s/^srcversion=//p"); undo: r1tool setup --undo)"`,
+        )
+    })
+
 await hostOption(new Command().name("r1tool").description("R1 Pro chores, from your own machine"))
     .action(function () {
         this.showHelp()
     })
+    .command("setup", setup)
     .command("wifi", wifi)
     .parse(Deno.args)
