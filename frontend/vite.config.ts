@@ -28,5 +28,6 @@ export default defineConfig({
             [`/apps/${app}/api`]: { target: desktop, changeOrigin: true }, // dimos-yaml-check: ignore (the dev proxy, not a call)
         },
     },
-    build: { target: "es2022", chunkSizeWarningLimit: 1500 },
+    // theme-test.html: every themed piece with fixed sample data, for theme screenshots (docs/theme-inventory.md)
+    build: { target: "es2022", chunkSizeWarningLimit: 1500, rollupOptions: { input: { index: "index.html", "theme-test": "theme-test.html" } } },
 })

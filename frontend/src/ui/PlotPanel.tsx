@@ -77,7 +77,7 @@ export function removePlot(panelId: string) {
 
 /** every series' samples, by `<plot id>:<series id>`: kept across re-renders, collapses and moves */
 const samples = new Map<string, SeriesBuffer>()
-const bufferFor = (plot: number, series: string) => {
+export const bufferFor = (plot: number, series: string) => {
     const key = `${plot}:${series}`
     let buffer = samples.get(key)
     if (!buffer) {
@@ -276,7 +276,7 @@ interface Theme {
     font: string
 }
 
-function readTheme(element: Element): Theme {
+export function readTheme(element: Element): Theme {
     const style = getComputedStyle(element)
     const css = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
     return { fg: css("--fg", "#ddd"), muted: css("--muted-fg", "#999"), grid: css("--border", "#444"), bg: css("--card", "#111"), font: css("--mono", "monospace") }
@@ -355,7 +355,7 @@ const sameReadout = (a: Readout, b: Readout) =>
 const clockText = (time: number) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
 
 /** Draws one frame of `plot` ending at `now`; the hover readout for the pointer, if it's over the plot. */
-function drawPlot(context: CanvasRenderingContext2D, width: number, height: number, plot: PlotConfig, now: number, theme: Theme, pointer: { x: number; y: number } | null, labelOf: (series: PlotSeries) => string): Readout {
+export function drawPlot(context: CanvasRenderingContext2D, width: number, height: number, plot: PlotConfig, now: number, theme: Theme, pointer: { x: number; y: number } | null, labelOf: (series: PlotSeries) => string): Readout {
     context.clearRect(0, 0, width, height)
     const t1 = now, t0 = now - plot.historyS * 1000
     const visible = plot.series.filter((series) => !series.hidden)

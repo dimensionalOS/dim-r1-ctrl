@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<!-- theme test page (docs/theme-inventory.md): every themed component with fixed sample data, for screenshots in each
+     skin. ?skin=<id> picks the skin (saved as Desktop's choice before paint), ?section=<name> shows one section. -->
+<!-- dim-app first-paint, as index.html, plus ?skin= -->
+<style>
+    html {
+        background: var(--bg, #05070d);
+        color-scheme: dark;
+    }
+</style>
+<script>
+    if (location.pathname.startsWith("/apps/")) {
+        const root = document.documentElement
+        const forced = new URLSearchParams(location.search).get("skin")
+        root.dataset.skin = forced || "portal"
+        try {
+            if (forced) {
+                localStorage.setItem("portal.theme", forced)
+            }
+            root.dataset.skin = forced || localStorage.getItem("portal.theme") || "portal"
+            const corners = localStorage.getItem("portal.corners")
+            if (corners === "sharp" || corners === "rounded") {
+                root.dataset.corners = corners
+            }
+        } catch {
+            // storage unavailable: Portal
+        }
+        document.write('<link rel="stylesheet" href="/theme.css" data-dim-desktop-theme>')
+    }
+</script>
+<!-- /dim-app first-paint -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="light dark" />
+<title>Theme test · Controller</title>
+<link rel="icon" href="./icon.svg" />
+</head>
+<body class="science theme-test">
+<div id="root"></div>
+<script type="module" src="./src/theme_test/main.tsx"></script>
+</body>
+</html>

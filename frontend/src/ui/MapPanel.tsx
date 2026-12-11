@@ -263,7 +263,7 @@ interface MapStatus {
 /** before the first message: what the map is listening to */
 const emptyText = (topic: Topic) => isGridTopic(topic) ? `no costmap data on ${topic.name} yet` : `no lidar data on ${topic.name} yet`
 
-interface Palette {
+export interface Palette {
     background: Rgba
     fg: Rgba
     muted: Rgba
@@ -296,7 +296,7 @@ function token(name: string, fallback: string): Rgba {
     return [r, g, b, a]
 }
 
-function themePalette(): Palette {
+export function themePalette(): Palette {
     const background = token("--scene-bg, var(--bg)", "#05070d")
     const fg = token("--fg", "#e6eaf2"), muted = token("--muted-fg", "#848b9b"), primary = token("--primary", "#7cc8ec")
     const opaque = (color: Rgba): Rgba => [color[0], color[1], color[2], 255]
