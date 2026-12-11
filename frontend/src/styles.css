@@ -267,7 +267,7 @@ html[data-corners="sharp"] .panel-head::before { top: 0; bottom: 0; } /* sharp c
 .drive-halt .reconnect-button { margin-left: auto; font-weight: 700; color: var(--dimos-desktop--primary--fg--normal); background: var(--lv-stop); border-color: var(--lv-stop); }
 /* phone: one line across the top of the stick area, out of the grid, so it covers nothing and pushes nothing */
 .drive-halt-pill { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 1; max-width: calc(100% - 24px); box-sizing: border-box;
-    min-height: 32px; padding: 0 14px; border-radius: var(--dimos-desktop--effect--radius-pill); border: 1px solid var(--lv-stop); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    min-height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--lv-stop); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; /* theme-ok: the theme's radius-pill is 4px in research (a box, not a pill), so it would change today's look */
     font: 700 12px var(--dimos-desktop--font--body); color: var(--dimos-desktop--solid--fg--normal); background: var(--lv-stop); box-shadow: 0 0 12px color-mix(in srgb, var(--lv-stop) 45%, transparent);
     pointer-events: auto; touch-action: manipulation; cursor: pointer; }
 .drive-halt-pill:disabled { opacity: 0.75; cursor: default; }
@@ -481,8 +481,8 @@ h3.dr-h3.first { margin-top: 4px; }
 .camera-tabs { margin: 0; padding: 0; }
 .camera-body { background: var(--dimos-desktop--view--bg, var(--dimos-desktop--primary--bg--page)); }
 .camera-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-.camera-takeover { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--dimos-desktop--effect--radius-lg); background: rgba(0, 0, 0, 0.72); color: #fff; font-weight: 600; text-align: center; } /* theme-ok: drawn over a camera image, which doesn't follow the theme */
-.camera-stalled { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: var(--dimos-desktop--effect--radius-md); background: rgba(0, 0, 0, 0.65); color: #fff; font-weight: 600; pointer-events: none; } /* theme-ok: drawn over a camera image, which doesn't follow the theme */
+.camera-takeover { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.72); color: #fff; font-weight: 600; text-align: center; } /* theme-ok: drawn over a camera image, which doesn't follow the theme */ /* theme-ok: the theme's radius-lg is 16px in vibeslop, so it would change today's look */
+.camera-stalled { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.65); color: #fff; font-weight: 600; pointer-events: none; } /* theme-ok: drawn over a camera image, which doesn't follow the theme */ /* theme-ok: the theme's radius-md is 999px in vibeslop (a pill), so it would change today's look */
 .camera-media, .camera-overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .camera-overlay { pointer-events: none; }
 /* press and hold to zoom (ui/CameraPanels.tsx useHoldZoom), eased in and out */
@@ -648,7 +648,7 @@ html.locked-viewport, html.locked-viewport body { touch-action: none; overscroll
 .wifi-bars { display: inline-flex; align-items: flex-end; gap: 2px; margin-right: 6px; vertical-align: -1px; }
 .wifi-bars i { width: 4px; background: var(--dimos-desktop--line--strong); }
 .wifi-bars i.on { background: var(--dimos-desktop--primary--fg--ok); }
-.net-tile { padding: 8px 10px; border: 1px solid var(--dimos-desktop--line--hair, var(--dimos-desktop--line--normal)); border-radius: var(--dimos-desktop--effect--radius-lg); background: var(--dimos-desktop--overlay--card); min-width: 0; }
+.net-tile { padding: 8px 10px; border: 1px solid var(--dimos-desktop--line--hair, var(--dimos-desktop--line--normal)); border-radius: 8px; background: var(--dimos-desktop--overlay--card); min-width: 0; } /* theme-ok: the theme's radius-lg is 16px in vibeslop, so it would change today's look */
 .net-tile-label { font-size: 11px; color: var(--dimos-desktop--primary--fg--muted); }
 .net-tile-value { display: flex; align-items: center; gap: 6px; font: 600 20px/1.25 var(--dimos-desktop--font--body); font-variant-numeric: tabular-nums; color: var(--dimos-desktop--primary--fg--normal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .net-tile-unit { font-size: 12px; font-weight: 400; color: var(--dimos-desktop--primary--fg--muted); }
@@ -670,7 +670,7 @@ html.locked-viewport, html.locked-viewport body { touch-action: none; overscroll
 .net-latency { fill: none; stroke: var(--net-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .net-latency-end { fill: var(--net-1); stroke: var(--dimos-desktop--primary--bg--raised, var(--dimos-desktop--overlay--card)); stroke-width: 2; }
 .net-cursor { stroke: var(--dimos-desktop--primary--fg--normal); stroke-width: 1; opacity: 0.55; pointer-events: none; }
-.net-readout { position: absolute; top: 4px; width: 172px; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--dimos-desktop--line--normal); border-radius: var(--dimos-desktop--effect--radius-md); background: var(--dimos-desktop--primary--bg--raised, var(--dimos-desktop--overlay--card)); box-shadow: var(--dimos-desktop--effect--shadow-md, 0 2px 8px rgb(0 0 0 / 0.2)); font-size: 11px; line-height: 16px; pointer-events: none; z-index: 1; }
+.net-readout { position: absolute; top: 4px; width: 172px; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--dimos-desktop--line--normal); border-radius: 6px; background: var(--dimos-desktop--primary--bg--raised, var(--dimos-desktop--overlay--card)); box-shadow: var(--dimos-desktop--effect--shadow-md, 0 2px 8px rgb(0 0 0 / 0.2)); font-size: 11px; line-height: 16px; pointer-events: none; z-index: 1; } /* theme-ok: the theme's radius-md is 999px in vibeslop (a pill), so it would change today's look */
 .net-readout-head { color: var(--dimos-desktop--primary--fg--muted); }
 .net-readout-row { display: flex; align-items: center; gap: 5px; height: 16px; font-variant-numeric: tabular-nums; }
 .net-readout-row > span:last-child { margin-left: auto; font-family: var(--dimos-desktop--font--mono); }
@@ -726,7 +726,7 @@ html.locked-viewport, html.locked-viewport body { touch-action: none; overscroll
 .net-priority.set .net-priority-value { color: var(--dimos-desktop--primary--fg--normal); }
 /* where there is nothing to step, the value still sits where a stepper's does */
 .net-step-spacer { display: inline-block; width: 36px; }
-.net-step, .net-icon-button { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--dimos-desktop--effect--radius-md); padding: 0; background: none; color: var(--dimos-desktop--primary--fg--normal); font: 16px/1 var(--dimos-desktop--font--body); cursor: pointer; }
+.net-step, .net-icon-button { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 6px; padding: 0; background: none; color: var(--dimos-desktop--primary--fg--normal); font: 16px/1 var(--dimos-desktop--font--body); cursor: pointer; } /* theme-ok: the theme's radius-md is 999px in vibeslop (a pill), so it would change today's look */
 .net-step:hover:not(:disabled), .net-icon-button:hover { background: var(--dimos-desktop--compat--accent); border-color: var(--dimos-desktop--line--normal); }
 .net-step:disabled { opacity: 0.3; cursor: default; }
 .net-icon-button.set { color: var(--dimos-desktop--primary--fg--accent); }
@@ -750,7 +750,7 @@ html.locked-viewport, html.locked-viewport body { touch-action: none; overscroll
     .net-streams .net-col-on { width: 40px; }
 }
 /* a stream's advanced options: over the table, so nothing under it moves */
-.net-settings { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; border: 1px solid var(--dimos-desktop--line--normal); border-radius: var(--dimos-desktop--effect--radius-lg); background: var(--dimos-desktop--primary--bg--raised, var(--dimos-desktop--overlay--card)); box-shadow: var(--dimos-desktop--effect--shadow-md, 0 2px 8px rgb(0 0 0 / 0.2)); min-width: 0; }
+.net-settings { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; border: 1px solid var(--dimos-desktop--line--normal); border-radius: 8px; background: var(--dimos-desktop--primary--bg--raised, var(--dimos-desktop--overlay--card)); box-shadow: var(--dimos-desktop--effect--shadow-md, 0 2px 8px rgb(0 0 0 / 0.2)); min-width: 0; } /* theme-ok: the theme's radius-lg is 16px in vibeslop, so it would change today's look */
 .net-settings-head { display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px; border-bottom: 1px solid var(--dimos-desktop--line--normal); }
 .net-settings-title { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .net-settings-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -1092,14 +1092,14 @@ html.locked-viewport, html.locked-viewport body { touch-action: none; overscroll
 .main-bar .drive-halt { display: flex; align-items: center; gap: 8px; font: 12px var(--dimos-desktop--font--body); color: var(--dimos-desktop--primary--fg--warn); }
 /* the desktop's disengaged banner (ui/DriveHud.tsx): floats over the panels just above the bar, as loud as the phone's pill */
 .drive-halt-banner { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 14px;
-    padding: 8px 8px 8px 18px; border-radius: var(--dimos-desktop--effect--radius-pill); white-space: nowrap; font: 700 14px var(--dimos-desktop--font--body); color: var(--dimos-desktop--solid--fg--normal); background: var(--lv-stop);
+    padding: 8px 8px 8px 18px; border-radius: 999px; white-space: nowrap; font: 700 14px var(--dimos-desktop--font--body); color: var(--dimos-desktop--solid--fg--normal); background: var(--lv-stop); /* theme-ok: the theme's radius-pill is 4px in research (a box, not a pill), so it would change today's look */
     box-shadow: 0 6px 24px rgb(0 0 0 / 0.45); animation: reconnect-pulse 1.4s infinite; pointer-events: auto; } /* theme-ok: no theme variable has this color in every theme, so a variable would change today's look */
-.app .main-bar .drive-halt-banner .reconnect-button { height: 32px; padding: 0 16px; border-radius: var(--dimos-desktop--effect--radius-pill); font: 700 13px var(--dimos-desktop--font--body); color: var(--lv-stop);
+.app .main-bar .drive-halt-banner .reconnect-button { height: 32px; padding: 0 16px; border-radius: 999px; font: 700 13px var(--dimos-desktop--font--body); color: var(--lv-stop); /* theme-ok: the theme's radius-pill is 4px in research (a box, not a pill), so it would change today's look */
     background: var(--dimos-desktop--solid--fg--normal); border-color: var(--dimos-desktop--solid--fg--normal); }
 .app .main-bar .drive-halt-banner .reconnect-button:hover { background: color-mix(in srgb, var(--dimos-desktop--solid--fg--normal) 85%, var(--lv-stop)); }
 .app .main-bar .drive-halt-banner .reconnect-button:disabled { opacity: 0.75; }
 .app .main-bar .drive-halt-banner .drive-halt-cog { width: 32px; height: 32px; padding: 0; justify-content: center; color: var(--dimos-desktop--solid--fg--normal); background: transparent;
-    border-color: color-mix(in srgb, var(--dimos-desktop--solid--fg--normal) 45%, transparent); border-radius: var(--dimos-desktop--effect--radius-pill); }
+    border-color: color-mix(in srgb, var(--dimos-desktop--solid--fg--normal) 45%, transparent); border-radius: 999px; } /* theme-ok: the theme's radius-pill is 4px in research (a box, not a pill), so it would change today's look */
 .app .main-bar .drive-halt-banner .drive-halt-cog:hover, .app .main-bar .drive-halt-banner .drive-halt-cog[aria-pressed="true"] { background: color-mix(in srgb, var(--dimos-desktop--solid--fg--normal) 18%, transparent); }
 .drive-halt-threshold { display: flex; align-items: center; gap: 8px; font: 600 12px var(--dimos-desktop--font--body); }
 .drive-halt-threshold .number { width: 110px; }
@@ -1238,7 +1238,7 @@ html.locked-viewport, html.locked-viewport body { touch-action: none; overscroll
 .set-row-stack { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-right: 8px; }
 .set-row-line { display: flex; align-items: center; gap: 10px; }
 .set-row-line > .dr-field-label { flex: 1; font-size: 13px; color: var(--dimos-desktop--primary--fg--normal); }
-.app-settings .drive-topics { box-sizing: border-box; width: 100%; min-height: 72px; margin: 0; padding: 8px 10px; font: 12px/18px var(--dimos-desktop--font--mono); border-radius: var(--dimos-desktop--effect--radius-md); resize: vertical; }
+.app-settings .drive-topics { box-sizing: border-box; width: 100%; min-height: 72px; margin: 0; padding: 8px 10px; font: 12px/18px var(--dimos-desktop--font--mono); border-radius: 6px; resize: vertical; } /* theme-ok: the theme's radius-md is 999px in vibeslop (a pill), so it would change today's look */
 .drive-topics-auto { border: 1px solid var(--dimos-desktop--line--normal); background: color-mix(in srgb, var(--dimos-desktop--primary--bg--page) 60%, transparent); color: var(--dimos-desktop--primary--fg--muted); }
 /* a folded group: a dimos-react card Disclosure (title row, chevron on the right; open, its card inside the same box) */
 .app .app-settings .set-fold > summary.dr-disclosure__summary { font: 500 13px var(--dimos-desktop--font--body); }
