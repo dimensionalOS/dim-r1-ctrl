@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <!-- theme test page (docs/theme-inventory.md): every themed component with fixed sample data, for screenshots in each
-     skin. ?skin=<id> picks the skin (saved as Desktop's choice before paint), ?section=<name> shows one section. -->
+     skin. ?skin=<id> picks the skin (saved as this browser's theme, dimos.theme, before paint), ?section=<name> shows one section. -->
 <!-- dim-app first-paint, as index.html, plus ?skin= -->
 <style>
     html {
-        background: var(--bg, #05070d);
+        background: var(--dimos-desktop--primary--bg--page, #05070d);
         color-scheme: dark;
     }
 </style>
@@ -18,9 +18,9 @@
         root.dataset.skin = forced || "portal"
         try {
             if (forced) {
-                localStorage.setItem("portal.theme", forced)
+                localStorage.setItem("dimos.theme", forced)
             }
-            root.dataset.skin = forced || localStorage.getItem("portal.theme") || "portal"
+            root.dataset.skin = forced || localStorage.getItem("dimos.theme") || "portal"
             const corners = localStorage.getItem("portal.corners")
             if (corners === "sharp" || corners === "rounded") {
                 root.dataset.corners = corners

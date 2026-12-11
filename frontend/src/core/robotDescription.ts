@@ -99,6 +99,20 @@ export class RobotModel {
                     cylinder.rotateX(Math.PI / 2)
                     return cylinder
                 }
+                case "plane":
+                    return new THREE.PlaneGeometry(geometry.size?.[0] ?? 1, geometry.size?.[1] ?? 1)
+                case "capsule": {
+                    const capsule = new THREE.CapsuleGeometry(geometry.radius ?? 0.05, geometry.length ?? 0.1, 8, 24)
+                    capsule.rotateX(Math.PI / 2)
+                    return capsule
+                }
+                case "cone": {
+                    const cone = new THREE.ConeGeometry(geometry.radius ?? 0.05, geometry.length ?? 0.1, 24)
+                    cone.rotateX(Math.PI / 2)
+                    return cone
+                }
+                default:
+                    return null
             }
         }
         this.#shapeOf = shapeOf
@@ -163,8 +177,8 @@ export class RobotModel {
             }
             this.#pending.splice(index, 1)
             const color = kind === "collision"
-                ? this.#look.collisionColor ?? "#ff8a3d"
-                : this.#look.color ?? (item.color ? new THREE.Color(item.color[0], item.color[1], item.color[2]) : "#d9dde3")
+                ? this.#look.collisionColor ?? "#ff8a3d" // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
+                : this.#look.color ?? (item.color ? new THREE.Color(item.color[0], item.color[1], item.color[2]) : "#d9dde3") // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
             const mesh = new THREE.Mesh(shape, this.#material(color, kind === "collision" ? Math.min(opacity, 0.45) : opacity * (item.color?.[3] ?? 1)))
             mesh.userData.kind = kind
             mesh.userData.meshFile = item.type === "mesh"
@@ -258,7 +272,7 @@ export class RobotModel {
             }
             const textured = mesh.userData.textured as THREE.MeshStandardMaterial
             if (!this.#textures && !mesh.userData.plain) {
-                const plain = this.#material(this.#tint?.color ?? "#9aa0a6", textured.opacity)
+                const plain = this.#material(this.#tint?.color ?? "#9aa0a6", textured.opacity) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
                 plain.flatShading = true
                 mesh.userData.plain = plain
             }

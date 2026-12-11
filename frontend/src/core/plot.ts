@@ -198,7 +198,7 @@ export interface PlotConfig {
     maxHz: number
 }
 
-export const SERIES_COLORS = ["#4e9cff", "#ff8a3d", "#3ecf8e", "#e45ce0", "#f2c94c", "#56d4e8", "#ff5c6c", "#a78bfa"]
+export const SERIES_COLORS = ["#4e9cff", "#ff8a3d", "#3ecf8e", "#e45ce0", "#f2c94c", "#56d4e8", "#ff5c6c", "#a78bfa"] // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
 
 export const DEFAULT_PLOT: Omit<PlotConfig, "id"> = {
     title: "",

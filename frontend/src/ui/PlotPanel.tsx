@@ -279,7 +279,7 @@ interface Theme {
 export function readTheme(element: Element): Theme {
     const style = getComputedStyle(element)
     const css = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
-    return { fg: css("--fg", "#ddd"), muted: css("--muted-fg", "#999"), grid: css("--border", "#444"), bg: css("--card", "#111"), font: css("--mono", "monospace") }
+    return { fg: css("--dimos-desktop--primary--fg--normal", "#ddd"), muted: css("--dimos-desktop--primary--fg--muted", "#999"), grid: css("--dimos-desktop--line--normal", "#444"), bg: css("--dimos-desktop--overlay--card", "#111"), font: css("--dimos-desktop--font--mono", "monospace") } // theme-ok: fallback only when the theme variable is missing
 }
 
 const MARGIN = { top: 8, right: 10, bottom: 22 }

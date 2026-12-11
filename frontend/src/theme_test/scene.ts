@@ -85,11 +85,11 @@ export function sampleScene(host: HTMLElement, onProblem: (problem: string) => v
         const angle = (step / 40) * Math.PI * 1.2
         trail.push([-3 + Math.sin(angle) * 1.5 + step * 0.05, -2 + (1 - Math.cos(angle)) * 1.2, 0.02])
     }
-    scene.add(lines(viewer, 4, "#7cc8ec", trail))
+    scene.add(lines(viewer, 4, "#7cc8ec", trail)) // theme-ok: theme test's fixed sample data (stands in for robot data)
     scene.add(lines(viewer, 4, colorFor("/plan" + "path"), [[-0.2, 0.2, 0.03], [0.6, 0.4, 0.03], [1.2, -0.4, 0.03], [2.6, -0.8, 0.03], [3.2, -2.2, 0.03]]))
 
     // the robot: core/app.ts's placeholder box, and its TF links and axes (tfFrames.tsx)
-    const robot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x8a94a6, transparent: true, opacity: 0.7 }))
+    const robot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x8a94a6, transparent: true, opacity: 0.7 })) // theme-ok: theme test's fixed sample data (stands in for robot data)
     robot.position.set(-0.4, 0.1, 0.15)
     scene.add(robot)
     scene.add(lines(viewer, 2.5, 0x9aa5b1, [[0, 0, 0], [-0.4, 0.1, 0.3], [-0.2, 0.1, 0.6]], 0.8))
@@ -110,20 +110,20 @@ export function sampleScene(host: HTMLElement, onProblem: (problem: string) => v
         mesh.position.set(...position)
         scene.add(mesh)
     }
-    ghost("#ff7a00", 0.7, [1.6, 1.0, 1.1], 0.12)
-    ghost("#ff1e1e", 0.75, [2.2, 1.3, 1.2], 0.1)
-    ghost("#50b4ff", 0.55, [1.3, 0.7, 1.0], 0.1)
-    const obstacle = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: "#37bed2", transparent: true, opacity: 0.55, depthWrite: false }))
+    ghost("#ff7a00", 0.7, [1.6, 1.0, 1.1], 0.12) // theme-ok: theme test's fixed sample data (stands in for robot data)
+    ghost("#ff1e1e", 0.75, [2.2, 1.3, 1.2], 0.1) // theme-ok: theme test's fixed sample data (stands in for robot data)
+    ghost("#50b4ff", 0.55, [1.3, 0.7, 1.0], 0.1) // theme-ok: theme test's fixed sample data (stands in for robot data)
+    const obstacle = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: "#37bed2", transparent: true, opacity: 0.55, depthWrite: false })) // theme-ok: theme test's fixed sample data (stands in for robot data)
     obstacle.position.set(1.7, 1.1, 0.95)
     scene.add(obstacle)
-    scene.add(lines(viewer, 3, "#ffd166", [[1.3, 0.7, 1.0], [1.45, 0.85, 1.2], [1.6, 1.0, 1.1]]))
+    scene.add(lines(viewer, 3, "#ffd166", [[1.3, 0.7, 1.0], [1.45, 0.85, 1.2], [1.6, 1.0, 1.1]])) // theme-ok: theme test's fixed sample data (stands in for robot data)
 
     // labels: a TF frame's, a flagged one, a named location / annotation (core/labels.ts) and a highlighted frame
     const frames = new LabelPool("dr-scene-label dr-frame-label")
     frames.place("base_link", new THREE.Vector3(-0.4, 0.1, 0.3))
-    frames.place("⚠ camera_link", new THREE.Vector3(0.4, -0.2, 0.9), "var(--warn)").element.classList.add("tf-flagged")
+    frames.place("⚠ camera_link", new THREE.Vector3(0.4, -0.2, 0.9), "var(--dimos-desktop--primary--fg--warn)").element.classList.add("tf-flagged")
     const notes = new LabelPool("dr-scene-label dr-note")
-    notes.place("kitchen", new THREE.Vector3(1.7, 1.1, 1.4), "#ffd166")
+    notes.place("kitchen", new THREE.Vector3(1.7, 1.1, 1.4), "#ffd166") // theme-ok: theme test's fixed sample data (stands in for robot data)
     notes.place("charging dock\nleft here 2 min ago", new THREE.Vector3(-3, 2.2, 0.6))
     const highlight = new LabelPool("dr-scene-label dr-highlight")
     highlight.place("odom", new THREE.Vector3(0, 0, 0))

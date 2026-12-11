@@ -282,7 +282,7 @@ function CameraSection({ mobile }: { mobile: boolean }) {
             <Frame title="Camera" zone="right" info="640×480 · 30 fps" className="camera-video" bodyClass="camera-body" tools={<CameraTools fill={false} />}>
                 <Drawn draw={drawCamera} className="camera-media" />
                 <svg className="camera-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                    <rect x="57" y="37" width="18" height="28" fill="none" stroke="#5ccfe6" strokeWidth="0.6" />
+                    <rect x="57" y="37" width="18" height="28" fill="none" stroke="#5ccfe6" strokeWidth="0.6" />{/* theme-ok: theme test's fixed sample data (stands in for robot data) */}
                 </svg>
                 <div className="camera-stalled">stalled 2.4 s</div>
             </Frame>
@@ -412,9 +412,9 @@ function PanelsSection({ mobile }: { mobile: boolean }) {
                             <div className="cloud-controls">
                                 <div className="cloud-presets"><button type="button" className="cloud-preset on">Live</button><button type="button" className="cloud-preset">Map</button></div>
                                 <Select size="sm" className="cloud-color" value="height" options={[["height", "height"], ["solid", "solid"]]} onChange={noop} />
-                                <input type="color" className="cloud-solid" value="#7fd4ff" onChange={noop} />
+                                <input type="color" className="cloud-solid" value="#7fd4ff" onChange={noop} />{/* theme-ok: theme test's fixed sample data (stands in for robot data) */}
                             </div>
-                            <div className="gradients tt-gradients">{["memworld", "viridis", "turbo", "inferno"].map((name, index) => <button type="button" key={name} className={`gradient-swatch ${index === 0 ? "on" : ""}`} style={{ background: ["linear-gradient(90deg,#3b2a8a,#2aa1c9,#f4e04d)", "linear-gradient(90deg,#440154,#21918c,#fde725)", "linear-gradient(90deg,#30123b,#1ae4b6,#fa7d22,#7a0403)", "linear-gradient(90deg,#000004,#bc3754,#fcffa4)"][index] }} />)}</div>
+                            <div className="gradients tt-gradients">{["memworld", "viridis", "turbo", "inferno"].map((name, index) => <button type="button" key={name} className={`gradient-swatch ${index === 0 ? "on" : ""}`} style={{ background: ["linear-gradient(90deg,#3b2a8a,#2aa1c9,#f4e04d)", "linear-gradient(90deg,#440154,#21918c,#fde725)", "linear-gradient(90deg,#30123b,#1ae4b6,#fa7d22,#7a0403)", "linear-gradient(90deg,#000004,#bc3754,#fcffa4)"][index] }} />)}</div>{/* theme-ok: theme test's fixed sample data (stands in for robot data) */}
                         </div>
                     </div>
                     <div className="layer-row"><div className="layer-line"><Checkbox value={false} onChange={noop} aria-label="map" /><button type="button" className="layer-name"><span className="topic-name">/global_costmap</span><span className="topic-type">OccupancyGrid</span></button></div><div className="layer-status problem">no message for 4 s</div></div>
@@ -610,7 +610,7 @@ function OverlaysSection({ mobile }: { mobile: boolean }) {
 
 function ArmSection({ mobile }: { mobile: boolean }) {
     const joints: [string, number][] = [["joint1", 0.12], ["joint2", -0.84], ["joint3", 1.31], ["joint4", 0]]
-    const poses = [["home", "#30a46c"], ["ready", ""], ["drop", "#3e63dd"]]
+    const poses = [["home", "#30a46c"], ["ready", ""], ["drop", "#3e63dd"]] // theme-ok: theme test's fixed sample data (stands in for robot data)
     return (
         <div className={`tt-grid ${mobile ? "" : "two"}`}>
             <Frame title="Arm" zone="right" className="arm-panel">
@@ -636,7 +636,7 @@ function ArmSection({ mobile }: { mobile: boolean }) {
                         {poses.map(([name, color], index) => (
                             <span key={name} className="saved-pose-slot">
                                 {index === 0 && <span className="saved-pose-hint">click to go</span>}
-                                <Button className={`saved-pose ${index === 2 ? "running" : ""}`} style={color ? { background: color, borderColor: color, color: "#fff" } : undefined}>{name}</Button>
+                                <Button className={`saved-pose ${index === 2 ? "running" : ""}`} style={color ? { background: color, borderColor: color, color: "#fff" } : undefined}>{name}</Button>{/* theme-ok: theme test's fixed sample data (stands in for robot data) */}
                             </span>
                         ))}
                     </div>
@@ -644,8 +644,8 @@ function ArmSection({ mobile }: { mobile: boolean }) {
                 <div className="pose-editor">
                     <input className="pose-name" value="drop" readOnly />
                     <div className="pose-swatches">
-                        {["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f", "#8b8d98"].map((color, index) => <button type="button" key={color} className={`pose-swatch ${index === 5 ? "on" : ""}`} style={{ background: color }} />)}
-                        <input type="color" className="pose-color" value="#3e63dd" onChange={noop} />
+                        {["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f", "#8b8d98" /* theme-ok: theme test's fixed sample data (stands in for robot data) */].map((color, index) => <button type="button" key={color} className={`pose-swatch ${index === 5 ? "on" : ""}`} style={{ background: color }} />)}
+                        <input type="color" className="pose-color" value="#3e63dd" onChange={noop} />{/* theme-ok: theme test's fixed sample data (stands in for robot data) */}
                     </div>
                 </div>
                 <div className="button-row manip-actions"><Button variant="primary">Plan</Button><Button>Execute</Button><Button variant="danger">Stop</Button></div>
@@ -724,7 +724,7 @@ function MiscSection({ mobile }: { mobile: boolean }) {
             <div className="tt-side">
                 <div className="g2g-window tt-static" style={{ width: 300 }}>
                     <div className="g2g-window-head">Glass to glass<Button size="sm" className="dr-btn--icon"><Icon name="close" size={12} /></Button></div>
-                    <div className="g2g"><p className="g2g-intro">Point a camera at this code.</p><svg className="g2g-code" width="72" height="72" viewBox="0 0 9 9">{Array.from({ length: 81 }, (_, index) => (index * 7) % 3 === 0 ? <rect key={index} x={index % 9} y={Math.floor(index / 9)} width="1" height="1" fill="#000" /> : null)}</svg><p className="g2g-warning">The picture is too dark to read.</p></div>
+                    <div className="g2g"><p className="g2g-intro">Point a camera at this code.</p><svg className="g2g-code" width="72" height="72" viewBox="0 0 9 9">{Array.from({ length: 81 }, (_, index) => (index * 7) % 3 === 0 ? <rect key={index} x={index % 9} y={Math.floor(index / 9)} width="1" height="1" fill="#000" /> : null)}</svg><p className="g2g-warning">The picture is too dark to read.</p></div>{/* theme-ok: theme test's fixed sample data (stands in for robot data) */}
                     <div className="g2g-window-resize" />
                 </div>
                 <div className="boot-shell tt-static tt-boot"><div className="boot-shell-stage">Loading the 3D view…<span className="boot-shell-hint">the keys already drive</span></div></div>

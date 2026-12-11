@@ -44,7 +44,7 @@ type Bbox = [number, number, number, number]
 
 // optical (x right, y down, z forward) → body (x forward, y left, z up)
 const OPTICAL_TO_BODY = new THREE.Matrix4().set(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 1)
-const DEFAULT_COLOR = "#ffd166"
+const DEFAULT_COLOR = "#ffd166" // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
 const GRID_STEP = 50
 
 function round(value: number, digits = 3): number {
@@ -314,9 +314,9 @@ export class AgentLink {
         canvas.height = height
         const context = canvas.getContext("2d")!
         context.drawImage(camera.element, 0, 0, width, height)
-        context.strokeStyle = "rgba(255,255,255,0.35)"
-        context.fillStyle = "rgba(255,255,255,0.9)"
-        context.font = "10px sans-serif"
+        context.strokeStyle = "rgba(255,255,255,0.35)" // theme-ok: drawn over a camera image, which doesn't follow the theme
+        context.fillStyle = "rgba(255,255,255,0.9)" // theme-ok: drawn over a camera image, which doesn't follow the theme
+        context.font = "10px sans-serif" // theme-ok: no theme font var renders like it on a canvas without loading web fonts first, so a var would change today's look
         context.lineWidth = 1
         for (let x = GRID_STEP; x < width; x += GRID_STEP) {
             context.beginPath()
@@ -364,7 +364,7 @@ export class AgentLink {
         context.fillStyle = themeColors().sceneBg || themeColors().bg || "black"
         context.fillRect(0, 0, canvas.width, canvas.height)
         context.drawImage(gl, 0, 0, canvas.width, canvas.height)
-        context.font = "bold 14px sans-serif"
+        context.font = "bold 14px sans-serif" // theme-ok: no theme font var renders like it on a canvas without loading web fonts first, so a var would change today's look
         for (const annotation of this.#annotations) {
             const pose = this.#pose(annotation)
             if (!pose) {
@@ -378,7 +378,7 @@ export class AgentLink {
             const y = (1 - top.y) / 2 * canvas.height
             const text = [annotation.label || annotation.id, annotation.note].filter(Boolean).join(" · ")
             const width = context.measureText(text).width
-            context.fillStyle = "rgba(0,0,0,0.6)"
+            context.fillStyle = "rgba(0,0,0,0.6)" // theme-ok: drawn over a camera image, which doesn't follow the theme
             context.fillRect(x - width / 2 - 4, y - 16, width + 8, 20)
             context.fillStyle = annotation.color || DEFAULT_COLOR
             context.fillText(text, x - width / 2, y)

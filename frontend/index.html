@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<!-- dim-app first-paint (dim-app vendor.js keeps this block current): Desktop's theme (/theme.css, every skin's tokens)
-     and its saved skin and corners before any CSS or JS loads, so the app's first frame is already in Desktop's look;
-     off Desktop, the bundled Portal page color. -->
+<!-- dim-app first-paint (the block dim-app's vendor.js copies into an app's index.html <head>): Desktop's theme
+     (/theme.css, every theme's variables) and this browser's theme before any CSS or JS loads, so the app's first frame
+     is already in Desktop's look; off Desktop, Portal's page color. The pick is localStorage "dimos.theme", else the
+     device's default for new web users ("dimos.theme.default"), else the old per-device "portal.theme" once
+     (theme_client.ts keeps them current after load). -->
 <style>
     html {
-        background: var(--bg, #05070d);
+        background: var(--dimos-desktop--primary--bg--page, #05070d);
         color-scheme: dark;
     }
 </style>
@@ -15,7 +17,13 @@
     if (location.pathname.startsWith("/apps/")) {
         try {
             const root = document.documentElement
-            root.dataset.skin = localStorage.getItem("portal.theme") || "portal"
+            const valid = (id) => (id && /^[a-z0-9-]+$/.test(id) ? id : null)
+            let chosen = valid(localStorage.getItem("dimos.theme"))
+            if (!chosen && !localStorage.getItem("dimos.theme.migrated")) {
+                const old = localStorage.getItem("portal.theme")
+                chosen = valid(old === "phosphor" ? "hackerman" : old)
+            }
+            root.dataset.skin = chosen || valid(localStorage.getItem("dimos.theme.default")) || "portal"
             const corners = localStorage.getItem("portal.corners")
             if (corners === "sharp" || corners === "rounded") {
                 root.dataset.corners = corners
@@ -29,7 +37,7 @@
 <!-- /dim-app first-paint -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <meta name="color-scheme" content="light dark" />
-<meta name="theme-color" content="#06090f" />
+<meta name="theme-color" content="#06090f" /> <!-- theme-ok: browser bar color before the page loads; App.tsx sets it from the theme once running -->
 <title>Controller · DimOS</title>
 <link rel="icon" href="./icon.svg" />
 </head>

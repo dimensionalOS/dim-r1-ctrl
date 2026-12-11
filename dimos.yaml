@@ -1,5 +1,6 @@
 title: R1 Ctrl
-spec-version: v1.5 # the dimos.yaml spec version this file follows
+spec-version: v1.9 # the dimos.yaml spec version this file follows
+theme: 2 # pages read only the --dimos-desktop--… theme variables (/theme.css without the old short names)
 version: "0.4.19"
 uses:
     "@dimos-gateway":

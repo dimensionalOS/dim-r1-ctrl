@@ -2,16 +2,16 @@
    turns motion off so every screenshot is the same. Colors here are theme tokens too. */
 *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
 html, body, #root { overflow: auto; height: auto; min-height: 100%; }
-body.theme-test { margin: 0; color: var(--fg); }
+body.theme-test { margin: 0; color: var(--dimos-desktop--primary--fg--normal); }
 .tt-page { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 20px; }
 .tt-page.tt-one { padding: 0; height: 100vh; }
-.tt-index { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--mono); color: var(--muted-fg); }
-.tt-index a { color: var(--primary); }
-.tt-title { margin: 0 0 8px; font: 600 13px var(--sans); color: var(--muted-fg); }
+.tt-index { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--dimos-desktop--font--mono); color: var(--dimos-desktop--primary--fg--muted); }
+.tt-index a { color: var(--dimos-desktop--primary--fg--accent); }
+.tt-title { margin: 0 0 8px; font: 600 13px var(--dimos-desktop--font--body); color: var(--dimos-desktop--primary--fg--muted); }
 .tt-section { display: flex; flex-direction: column; }
 .tt-one .tt-section { height: 100%; }
 /* the app's .app is the whole window: here it's one section's box, which holds its fixed / absolute children */
-.app.tt-app { position: relative; inset: auto; height: 820px; overflow: hidden; transform: translateZ(0); background: var(--bg); }
+.app.tt-app { position: relative; inset: auto; height: 820px; overflow: hidden; transform: translateZ(0); background: var(--dimos-desktop--primary--bg--page); }
 .tt-one .app.tt-app { height: 100%; }
 .app.mobile.tt-app { height: 780px; }
 .tt-one .app.mobile.tt-app { height: 100%; }
@@ -36,12 +36,12 @@ body.theme-test { margin: 0; color: var(--fg); }
 /* the map's settings, opened */
 .tt-map-menu { position: absolute; right: 8px; top: 46px; width: 300px; z-index: 4; }
 .tt-thumb { width: 100%; height: 100%; display: block; }
-.tt-empty-camera { position: relative; min-height: 160px; border: 1px solid var(--border); }
+.tt-empty-camera { position: relative; min-height: 160px; border: 1px solid var(--dimos-desktop--line--normal); }
 .tt-plot-empty { min-height: 90px; }
 .tt-gradients { margin-left: 0; }
 .tt-net { position: absolute; inset: 12px; overflow: hidden; align-content: start; }
 .tt-contained { position: relative; inset: auto; height: 100%; padding-top: 40px; }
-.tt-empty-layer { position: relative; height: 240px; flex: none; border: 1px solid var(--border); overflow: hidden; }
+.tt-empty-layer { position: relative; height: 240px; flex: none; border: 1px solid var(--dimos-desktop--line--normal); overflow: hidden; }
 .tt-boot { position: relative !important; inset: auto; height: 120px; flex: none; --lv-bar-h: 0px; }
 /* the drawer: its scrim and drop zones fill the section */
 .tt-drawer-stage { display: block; padding: 0; }
@@ -49,7 +49,7 @@ body.theme-test { margin: 0; color: var(--fg); }
 .tt-drawer { left: 0; top: 0; bottom: 0; width: 320px; }
 .tt-drop { left: 340px; top: 0; right: 0; bottom: 0; }
 /* the phone's stage: a main view under the corners, the sticks over its bottom */
-.tt-phone-stage { position: absolute; inset: 0; background: var(--scene-bg, var(--bg)); }
+.tt-phone-stage { position: absolute; inset: 0; background: var(--dimos-desktop--view--bg, var(--dimos-desktop--primary--bg--page)); }
 .tt-phone-stage > .lv-panel { position: absolute; inset: 0; }
 /* a panel's in-panel buttons show on hover in the app: always here, so they're in the picture */
 .tt-app .panel-chrome { opacity: 1; pointer-events: auto; }

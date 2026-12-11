@@ -52,7 +52,7 @@ class GraphLayer {
         for (const snapshot of this.#snapshots) {
             snapshot.edges.material.color.set(settings.color)
         }
-        applyLook(this.#nodeMaterial, { style: "disc", size: settings.nodeSize, colorMode: "solid", gradient: "viridis", axis: 2, rangeMin: 0, rangeMax: 1, solid: "#f5f7fa", opacity: 1 }, [0, 1])
+        applyLook(this.#nodeMaterial, { style: "disc", size: settings.nodeSize, colorMode: "solid", gradient: "viridis", axis: 2, rangeMin: 0, rangeMax: 1, solid: "#f5f7fa", opacity: 1 }, [0, 1]) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
         this.context.viewer.requestRender()
     }
 
@@ -139,7 +139,7 @@ registerLayer<GraphSettings>({
     id: "graph",
     label: "Graph (nodes + edges)",
     types: ["nav_msgs.LineSegments3D"],
-    defaults: { width: 2, nodes: true, nodeSize: 0.08, color: "#ffb84d", mode: "latest", frames: 10 },
+    defaults: { width: 2, nodes: true, nodeSize: 0.08, color: "#ffb84d", mode: "latest", frames: 10 }, // theme-ok: a layer setting's default the user can change; no theme variable has it in every theme
     create: (context, topic, settings) => new GraphLayer(context, topic, settings),
     Settings: GraphSettingsEditor,
     RowControls: (props) => <AccumulateControls {...props} what="graphs" />,

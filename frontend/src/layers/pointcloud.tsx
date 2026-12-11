@@ -52,7 +52,7 @@ const lastName = (topic: Topic) => topic.name.split("/").pop() ?? ""
 const isMap = (topic: Topic) => /map|global|voxel|terrain|costmap/i.test(topic.name)
 
 const DEFAULTS: CloudSettings = {
-    look: { style: "default", size: 0.04, colorMode: "height", gradient: "memworld", axis: 2, rangeMin: null, rangeMax: null, solid: "#7fd4ff", opacity: 1 },
+    look: { style: "default", size: 0.04, colorMode: "height", gradient: "memworld", axis: 2, rangeMin: null, rangeMax: null, solid: "#7fd4ff", opacity: 1 }, // theme-ok: a layer setting's default the user can change; no theme variable has it in every theme
     mode: "latest",
     windowSeconds: 10,
     frames: 10,

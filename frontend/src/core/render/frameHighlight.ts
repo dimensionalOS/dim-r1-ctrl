@@ -53,7 +53,7 @@ export class FrameHighlight {
         if (frame && matrix) {
             const origin = new THREE.Vector3().setFromMatrixPosition(matrix)
             const tip = new THREE.Vector3()
-            const colors = [new THREE.Color(0xff4d4d), new THREE.Color(0x3ddc6a), new THREE.Color(0x4d8dff)]
+            const colors = [new THREE.Color(0xff4d4d), new THREE.Color(0x3ddc6a), new THREE.Color(0x4d8dff)] // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
             const axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
             axes.forEach((axis, index) => {
                 tip.copy(axis).multiplyScalar(AXES_METERS).applyMatrix4(matrix)

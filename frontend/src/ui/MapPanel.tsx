@@ -297,8 +297,8 @@ function token(name: string, fallback: string): Rgba {
 }
 
 export function themePalette(): Palette {
-    const background = token("--scene-bg, var(--bg)", "#05070d")
-    const fg = token("--fg", "#e6eaf2"), muted = token("--muted-fg", "#848b9b"), primary = token("--primary", "#7cc8ec")
+    const background = token("--dimos-desktop--view--bg, var(--dimos-desktop--primary--bg--page)", "#05070d") // theme-ok: fallback only when the theme variable is missing
+    const fg = token("--dimos-desktop--primary--fg--normal", "#e6eaf2"), muted = token("--dimos-desktop--primary--fg--muted", "#848b9b"), primary = token("--dimos-desktop--primary--fg--accent", "#7cc8ec") // theme-ok: fallback only when the theme variable is missing
     const opaque = (color: Rgba): Rgba => [color[0], color[1], color[2], 255]
     const base = opaque(background)
     const clear: Rgba = [0, 0, 0, 0]
@@ -307,7 +307,7 @@ export function themePalette(): Palette {
         fg,
         muted,
         primary,
-        robot: token("--warn", "#e8bf6a"),
+        robot: token("--dimos-desktop--primary--fg--warn", "#e8bf6a"), // theme-ok: fallback only when the theme variable is missing
         // free floor a shade off the background, costs toward the accent, walls in the text color, unknown clear
         gridLut: gridLut({ free: blend(base, opaque(fg), 0.1), low: blend(base, opaque(primary), 0.3), high: blend(base, opaque(primary), 0.8), lethal: opaque(fg), unknown: clear }),
         overlayLut: gridLut({ free: clear, low: [...primary.slice(0, 3), 70] as Rgba, high: [...primary.slice(0, 3), 190] as Rgba, lethal: [...primary.slice(0, 3), 235] as Rgba, unknown: clear }),
@@ -940,7 +940,7 @@ class MapRenderer {
         context.lineTo(12 + barPixels, height - 16)
         context.stroke()
         context.fillStyle = css(palette.fg, 0.9)
-        context.font = "10px ui-monospace, monospace"
+        context.font = "10px ui-monospace, monospace" // theme-ok: no theme font var renders like it on a canvas without loading web fonts first, so a var would change today's look
         context.textBaseline = "bottom"
         context.fillText(formatMeters(barMeters), 14, height - 15)
     }

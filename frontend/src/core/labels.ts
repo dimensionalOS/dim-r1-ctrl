@@ -19,7 +19,7 @@ export interface LocationLabel {
     created: number
 }
 
-const COLOR = "#ffd166"
+const COLOR = "#ffd166" // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
 const url = (path: string) => new URL(path, location.href).href
 
 export class LocationLabels {

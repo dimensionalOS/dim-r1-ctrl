@@ -71,7 +71,7 @@ export async function snapshot3d(capture: () => string): Promise<Blob> {
     picture.src = capture()
     await picture.decode()
     const style = getComputedStyle(document.body)
-    const background = style.getPropertyValue("--scene-bg").trim() || style.getPropertyValue("--bg").trim()
+    const background = style.getPropertyValue("--dimos-desktop--view--bg").trim() || style.getPropertyValue("--dimos-desktop--primary--bg--page").trim()
     return canvasToPng(composeSnapshot([picture], picture.naturalWidth, picture.naturalHeight, background))
 }
 

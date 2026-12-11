@@ -56,7 +56,7 @@ export function App({ core }: { core?: DriveCore }) {
         setApp(created)
         // DimThemeProvider applies Desktop's skin and fires `dimos-react-theme` on every change
         const theme = () => {
-            document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.body).getPropertyValue("--bg").trim())
+            document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.body).getPropertyValue("--dimos-desktop--primary--bg--page").trim())
             created.viewer.setTheme()
         }
         theme()

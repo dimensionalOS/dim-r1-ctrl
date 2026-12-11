@@ -16,19 +16,19 @@ import type { UrdfSource } from "./urdfSource.ts"
 
 const SCENE_EVERY_MS = 1000
 // viser's colors (dimos/manipulation/visualization/viser/scene.py)
-const TARGET_FEASIBLE = { color: "#ff7a00", opacity: 0.7 }
-const TARGET_INFEASIBLE = { color: "#ff1e1e", opacity: 0.75 }
-const PREVIEW = { color: "#50b4ff", opacity: 0.55 }
-const COLLISION = { color: "#d228dc", opacity: 0.35 }
-const OBSTACLE_FALLBACK = { color: "#37bed2", opacity: 0.55 }
-const OBSTACLE_PROXY = "#ff2d19"
+const TARGET_FEASIBLE = { color: "#ff7a00", opacity: 0.7 } // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
+const TARGET_INFEASIBLE = { color: "#ff1e1e", opacity: 0.75 } // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
+const PREVIEW = { color: "#50b4ff", opacity: 0.55 } // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
+const COLLISION = { color: "#d228dc", opacity: 0.35 } // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
+const OBSTACLE_FALLBACK = { color: "#37bed2", opacity: 0.55 } // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
+const OBSTACLE_PROXY = "#ff2d19" // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
 const GRASP_BEST = new THREE.Color(60 / 255, 220 / 255, 60 / 255)
 const GRASP_WORST = new THREE.Color(255 / 255, 160 / 255, 60 / 255)
 const GRASP_DRAW_LIMIT = 20
 const GRASP_EMPHASIS_COUNT = 3
 const GRASP_APPROACH_LENGTH = 0.05
 const GRASP_CLOSING_HALF_WIDTH = 0.02
-const PATH_COLOR = "#ffd166"
+const PATH_COLOR = "#ffd166" // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
 
 interface Model {
     description: RobotDescription

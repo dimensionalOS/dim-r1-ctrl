@@ -277,7 +277,7 @@ function StackedLabels({ labels, shown }: { labels: string[]; shown: number }) {
 
 /** a saved pose's second press executes only this long after the first: a double click previews, it doesn't run */
 const ARM_DELAY_MS = 200
-const POSE_COLORS = ["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f", "#8b8d98"]
+const POSE_COLORS = ["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f", "#8b8d98"] // theme-ok: data color (the message's, the scene file's or the user's own), not style
 
 /** Saved poses (poses.yaml per URDF name): a button each that makes it the target, right-click to recolor, rename or
  * delete; Save pose keeps the target (or the arm as it is) under a name and color. */
@@ -334,7 +334,7 @@ function SavedPoses({ app }: { app: ViewerApp }) {
                         <Button
                             size="sm"
                             className={`saved-pose ${running === index ? "running" : ""}`}
-                            style={pose.color ? { background: pose.color, borderColor: pose.color, color: "#fff" } : undefined}
+                            style={pose.color ? { background: pose.color, borderColor: pose.color, color: "#fff" /* theme-ok: white text on the pose's own color */ } : undefined}
                             title={`${pose.name} (${pose.target.groups.join(", ")}): press to preview, again to execute, again to stop; right-click to edit`}
                             onClick={() => void press(index)}
                             onContextMenu={(event: React.MouseEvent) => {
@@ -381,7 +381,7 @@ function PoseEditor({ name, color, onChange, done, other }: { name: string; colo
                 {POSE_COLORS.map((swatch) => (
                     <button key={swatch} type="button" className={`pose-swatch ${swatch === color ? "on" : ""}`} style={{ background: swatch }} aria-label={swatch} onClick={() => onChange({ color: swatch })} />
                 ))}
-                <input type="color" className="pose-color" value={color || "#8b8d98"} aria-label="pose color" onChange={(event) => onChange({ color: event.target.value })} />
+                <input type="color" className="pose-color" value={color || "#8b8d98"} aria-label="pose color" onChange={(event) => onChange({ color: event.target.value })} />{/* theme-ok: data color (the message's, the scene file's or the user's own), not style */}
             </div>
             <div className="button-row">
                 <Button size="sm" variant="primary" onClick={done.run}>{done.label}</Button>

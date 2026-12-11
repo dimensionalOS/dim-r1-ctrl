@@ -67,7 +67,7 @@ class Camera3dLayer {
         // a floating camera picture is not a place: right-click labels go through it
         this.#content.userData.noPick = true
         this.root.add(this.#content)
-        this.#frustum = new FatLines(context.viewer.resolution, { width: 1.5, color: 0xffd166 })
+        this.#frustum = new FatLines(context.viewer.resolution, { width: 1.5, color: 0xffd166 }) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
         this.#source = context.video.acquire(topic, "preview")
         if (isDepthTopic(topic)) {
             // depth: a heat map coloured on the GPU, redrawn as each image arrives

@@ -28,9 +28,9 @@ class TfFramesLayer {
 
     constructor(readonly context: LayerContext, readonly settings: Store<TfSettings>) {
         this.#axes = new FatLines(context.viewer.resolution, { width: 2.5, vertexColors: true, capacity: AXES_CAP * 3 })
-        this.#links = new FatLines(context.viewer.resolution, { width: 2.5, color: 0x9aa5b1, opacity: 0.8, dashed: false })
+        this.#links = new FatLines(context.viewer.resolution, { width: 2.5, color: 0x9aa5b1, opacity: 0.8, dashed: false }) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
         // a flagged frame's link to its parent, in the warning color
-        this.#problemLinks = new FatLines(context.viewer.resolution, { width: 4, color: 0xf59e0b, dashed: false })
+        this.#problemLinks = new FatLines(context.viewer.resolution, { width: 4, color: 0xf59e0b, dashed: false }) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
         this.root.add(this.#axes.object, this.#links.object, this.#problemLinks.object, this.#labels.group)
         settings.subscribe(() => {
             this.#version = -1
@@ -49,7 +49,7 @@ class TfFramesLayer {
         this.#problemFrames = problemFrames
         const settings = this.settings.get()
         const snapshot = this.context.tf.snapshot()
-        const red = new THREE.Color(0xef4444), green = new THREE.Color(0x22c55e), blue = new THREE.Color(0x3b82f6)
+        const red = new THREE.Color(0xef4444), green = new THREE.Color(0x22c55e), blue = new THREE.Color(0x3b82f6) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
         this.#axes.clear()
         this.#links.clear()
         this.#problemLinks.clear()
@@ -70,7 +70,7 @@ class TfFramesLayer {
             // a flagged frame (stale, say) is named and its link drawn in the warning color even with Names / Links off
             const flagged = problemFrames.has(name)
             if (settings.names || flagged) {
-                this.#labels.place(flagged ? `⚠ ${name}` : name, origin, flagged ? "var(--warn)" : undefined).element.classList.toggle("tf-flagged", flagged)
+                this.#labels.place(flagged ? `⚠ ${name}` : name, origin, flagged ? "var(--dimos-desktop--primary--fg--warn)" : undefined).element.classList.toggle("tf-flagged", flagged)
             }
             const edge = snapshot.edges.find((other: { child: string; parent: string }) => other.child === name)
             const parentMatrix = edge && this.context.tf.lookup(edge.parent, frame.fixedFrame)

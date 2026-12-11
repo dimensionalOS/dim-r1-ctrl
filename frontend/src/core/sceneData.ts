@@ -254,7 +254,7 @@ export function buildScene(data: SceneData, files: SceneFiles = { geometries: ne
                 polygonOffsetUnits: 1,
             })
             if (material.map) {
-                material.color.set(0xffffff)
+                material.color.set(0xffffff) // theme-ok: data color (the message's, the scene file's or the user's own), not style
             }
             const mesh = new THREE.Mesh(geometry, material)
             mesh.name = geom.name

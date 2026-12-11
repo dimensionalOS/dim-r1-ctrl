@@ -4,7 +4,7 @@
 import * as THREE from "three"
 
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
-const COLORS = [0xe5484d, 0x30a46c, 0x3e63dd]
+const COLORS = [0xe5484d, 0x30a46c, 0x3e63dd] // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
 /** the arrow's length on screen (CSS px), when it scales with the view */
 const SCREEN_PX = 110
 /** the arrow's length in the world (m), when it doesn't */
@@ -77,7 +77,7 @@ export class PoseGizmo {
 
     // both sides: a square is grabbed from either face
     #pickMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, colorWrite: false, side: THREE.DoubleSide })
-    #outlineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, toneMapped: false })
+    #outlineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, toneMapped: false }) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
 
     /** `geometry` with a white, slightly larger `outline` drawn behind it while hovered */
     #outlined(geometry: THREE.BufferGeometry, outline: THREE.BufferGeometry, material: THREE.Material): [THREE.Mesh, THREE.Mesh] {

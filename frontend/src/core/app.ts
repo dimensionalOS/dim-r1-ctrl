@@ -343,7 +343,7 @@ export class ViewerApp {
 /** The stand-in when the robot has no URDF: a plain box at base_link (0.5 x 0.4 x 0.3 m, resting on the ground), not a stock car or dog that would read as the robot. */
 function standInBox(): THREE.Group {
     const group = new THREE.Group()
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x8a94a6, transparent: true, opacity: 0.7 }))
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x8a94a6, transparent: true, opacity: 0.7 })) // theme-ok: no theme variable has this color in every theme, so a variable would change today's look
     box.position.z = 0.15
     group.add(box)
     group.matrixAutoUpdate = false

@@ -184,17 +184,17 @@ export function drawSamplePlot(canvas: HTMLCanvasElement) {
 export function drawCamera(canvas: HTMLCanvasElement) {
     const { context, width, height } = sized(canvas)
     const sky = context.createLinearGradient(0, 0, 0, height)
-    sky.addColorStop(0, "#8fb3d9")
-    sky.addColorStop(0.55, "#d8e2ea")
-    sky.addColorStop(0.56, "#7d6b58")
-    sky.addColorStop(1, "#4a3f35")
+    sky.addColorStop(0, "#8fb3d9") // theme-ok: theme test's fixed sample data (stands in for robot data)
+    sky.addColorStop(0.55, "#d8e2ea") // theme-ok: theme test's fixed sample data (stands in for robot data)
+    sky.addColorStop(0.56, "#7d6b58") // theme-ok: theme test's fixed sample data (stands in for robot data)
+    sky.addColorStop(1, "#4a3f35") // theme-ok: theme test's fixed sample data (stands in for robot data)
     context.fillStyle = sky
     context.fillRect(0, 0, width, height)
-    context.fillStyle = "#c2b8a3"
+    context.fillStyle = "#c2b8a3" // theme-ok: theme test's fixed sample data (stands in for robot data)
     context.fillRect(width * 0.12, height * 0.3, width * 0.22, height * 0.32)
-    context.fillStyle = "#3d5a73"
+    context.fillStyle = "#3d5a73" // theme-ok: theme test's fixed sample data (stands in for robot data)
     context.fillRect(width * 0.58, height * 0.38, width * 0.16, height * 0.26)
-    context.fillStyle = "#e9c46a"
+    context.fillStyle = "#e9c46a" // theme-ok: theme test's fixed sample data (stands in for robot data)
     context.beginPath()
     context.arc(width * 0.82, height * 0.18, height * 0.07, 0, Math.PI * 2)
     context.fill()

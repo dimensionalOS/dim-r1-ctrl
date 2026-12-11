@@ -11,7 +11,7 @@ registerOverlay({
     draw(context, message: LcmValue) {
         const boxes = message.detections ?? message.boxes?.map((bbox: LcmValue) => ({ bbox })) ?? [message]
         context.lineWidth = Math.max(2, context.canvas.width / 400)
-        context.font = `${Math.max(12, context.canvas.width / 60)}px ui-sans-serif, system-ui`
+        context.font = `${Math.max(12, context.canvas.width / 60)}px ui-sans-serif, system-ui` // theme-ok: no theme font var renders like it on a canvas without loading web fonts first, so a var would change today's look
         context.textBaseline = "bottom"
         for (const detection of boxes) {
             const box = detection.bbox ?? {}
@@ -29,7 +29,7 @@ registerOverlay({
                 const height = parseFloat(context.font) + 4
                 context.fillStyle = color
                 context.fillRect(left, top - height, width, height)
-                context.fillStyle = "#0b0f14"
+                context.fillStyle = "#0b0f14" // theme-ok: dark text on the detection's own (data) color
                 context.fillText(text, left + 4, top - 2)
             }
         }
