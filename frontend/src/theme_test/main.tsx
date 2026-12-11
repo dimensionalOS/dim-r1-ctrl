@@ -25,9 +25,15 @@ function Drawn({ draw, className }: { draw: (canvas: HTMLCanvasElement) => void;
     const canvas = useRef<HTMLCanvasElement>(null)
     useEffect(() => {
         const redraw = () => canvas.current && draw(canvas.current)
-        redraw()
+        // again whenever its box changes (the legend and fonts settle after the first frame) and once the fonts are in
+        const resized = new ResizeObserver(redraw)
+        resized.observe(canvas.current!)
+        document.fonts.ready.then(redraw)
         addEventListener("dimos-react-theme", redraw)
-        return () => removeEventListener("dimos-react-theme", redraw)
+        return () => {
+            resized.disconnect()
+            removeEventListener("dimos-react-theme", redraw)
+        }
     }, [])
     return <canvas ref={canvas} className={className} />
 }
@@ -756,7 +762,22 @@ const SECTIONS: { name: string; title: string; render: (mobile: boolean) => Reac
     { name: "phone", title: "Phone main view: headless camera, disengaged sticks", render: () => <PhoneSection /> },
 ]
 
+/** html[data-theme-test-ready="1"] once the fonts are in and a few frames have drawn (the 3D view renders on its own
+ * frame loop, the canvases on their first resize): the shooter waits for it. */
+function useReadyFlag() {
+    useEffect(() => {
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+        document.fonts.ready.then(async () => {
+            for (let count = 0; count < 4; count++) {
+                await frame()
+            }
+            document.documentElement.dataset.themeTestReady = "1"
+        })
+    }, [])
+}
+
 function ThemeTest() {
+    useReadyFlag()
     const mobile = useMobile()
     const only = new URLSearchParams(location.search).get("section")
     const shown = only ? SECTIONS.filter((section) => section.name === only) : SECTIONS

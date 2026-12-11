@@ -25,7 +25,8 @@ sets on top of them.
 major piece below with fixed sample data and no backend, robot or network (the app's `ViewerApp` and transport are
 never started). `?skin=<id>` picks the skin before the first paint (and saves it as Desktop's choice,
 `localStorage["portal.theme"]`); `?section=<name>` shows one section alone, filling the window. Motion is off on that
-page only. The panels are the app's own markup and classes (`ui/Panel.tsx`'s frame, `styles.css`), the controls
+page only. Once everything is drawn (fonts, canvases, the 3D view) it sets `html[data-theme-test-ready="1"]`, which the
+shooter waits for. The panels are the app's own markup and classes (`ui/Panel.tsx`'s frame, `styles.css`), the controls
 dimos-react's, the 3D view dimos-react's `Viewer` with this app's layer colors, the map drawn with `ui/MapPanel.tsx`'s
 `themePalette()` and the plot with `ui/PlotPanel.tsx`'s own `drawPlot()` / `readTheme()` (exported for the page).
 

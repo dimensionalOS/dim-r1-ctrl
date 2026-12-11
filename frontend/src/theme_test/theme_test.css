@@ -41,7 +41,7 @@ body.theme-test { margin: 0; color: var(--fg); }
 .tt-gradients { margin-left: 0; }
 .tt-net { position: absolute; inset: 12px; overflow: hidden; align-content: start; }
 .tt-contained { position: relative; inset: auto; height: 100%; padding-top: 40px; }
-.tt-empty-layer { position: relative; height: 200px; flex: none; border: 1px solid var(--border); overflow: hidden; }
+.tt-empty-layer { position: relative; height: 240px; flex: none; border: 1px solid var(--border); overflow: hidden; }
 .tt-boot { position: relative !important; inset: auto; height: 120px; flex: none; --lv-bar-h: 0px; }
 /* the drawer: its scrim and drop zones fill the section */
 .tt-drawer-stage { display: block; padding: 0; }
