@@ -1,7 +1,7 @@
 title: R1 Ctrl
 spec-version: v1.9 # the dimos.yaml spec version this file follows
 theme: 2 # pages read only the --dimos-desktop--… theme variables (/theme.css without the old short names)
-version: "0.4.19"
+version: "0.5.0"
 uses:
     "@dimos-gateway":
         # what's running (and its log dir, for recordings), then its Twist inputs, for the drive topic picker
