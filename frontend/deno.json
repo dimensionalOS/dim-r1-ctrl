@@ -4,7 +4,7 @@
         "dev": "deno run -A npm:vite",
         "build": "deno task typecheck && deno run -A npm:vite build",
         "typecheck": "deno check src/",
-        "test": "deno test -A --no-check test/"
+        "test": "deno test -A --no-check --preload test/memoryStorage.ts test/"
     },
     "imports": {
         "@sparkjsdev/spark": "npm:@sparkjsdev/spark@^2.3.1",
