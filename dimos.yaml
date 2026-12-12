@@ -12,6 +12,8 @@ uses:
         - GET /catalog/robots
         # where recordings live: the gateway is the authority on the folder (DIMOS_APP's recordingsDir when it can't say)
         - GET /history/recordings
+        # dimos's message codec, for the planner's RPCs (dim-app's app.call)
+        - GET /msgs.js
     "@desktop-gateway":
         # what this server reads of DIMOS_APP; `app check` says when Desktop doesn't set one, and a launch that
         # can't resolve one says so in this app's own log
@@ -50,6 +52,16 @@ uses:
             # on a Steam Deck opened outside Steam (the backend's api/host says so): the banner offering to open dimOS in Steam
             - POST /ui/steam/open
     "@zenoh-gateway": ">=0.5 <0.6"
+# what the page does on the bus: all of it, as before (every stream it shows or drives); the RPCs it calls are listed
+zenoh:
+    default_permission: allow
+    read:
+        # the arm planner's RPCs (frontend/src/core/planner.ts, dim-app's app.call): the Coordinators for its address,
+        # then the ManipulationModule's methods; an address holds its run's random hex, so no narrower key holds
+        - id: rpc
+          messages: [query, reply]
+          key_exprs: ["dimos/rpc/**"]
+          permission: allow
 # Desktop's nix builds of this app pull from this cache (CI fills it)
 caches:
     - url: https://pub-18ed8210d82a4563a7e7269c4ce48a1c.r2.dev
@@ -616,20 +628,19 @@ provides:
         /api/manipulation:
             get:
                 description: >-
-                    The arm's planner (dimos's ManipulationModule): available (false with error when none answers),
-                    state (operation_status, execution_status, has_pending_plan, groups: {<group>: {joints {name,
-                    position}, end_effector_pose (world), gripper_position, joint_presets {home, init}}}), planning
-                    groups (id, joint_names, base_frame, tip_frame, has_gripper), the target shown as the ghost arm,
-                    and the plan last made (id, duration, jointNames, times, positions).
-                x-when: 'you need the arm planner''s state, target, groups or last plan'
+                    What the controller's pages share of the arm planner (dimos's ManipulationModule; its state,
+                    groups, planning and execution are its own RPCs, which the pages call): the target shown as the
+                    ghost arm, the plan last made (id, groups, mode, duration, jointNames, times, positions,
+                    target), and the hook's info (null when it isn't loaded).
+                x-when: you need the arm target or plan the controller's pages show
         /api/manipulation/target:
             post:
                 description: >-
                     Set the target every open page shows as the ghost arm (it moves nothing): groups (the planning
                     groups selected, default [manipulator]) with joints {name: radians} and/or poses {group:
                     {position [x, y, z], orientation [x, y, z, w], frame (default world)}} (or one pose for the
-                    first group), source joints | cartesian (which was edited); or preset current | init | home
-                    (that preset's joints for the groups). clear=true removes the target.
+                    first group), source joints | cartesian (which was edited), preset (the name of the preset it
+                    came from, shown only). clear=true removes the target.
                 x-when: you want to set or clear where the arm should go (moves nothing)
                 requestBody:
                     content:
@@ -652,7 +663,7 @@ provides:
                                         description: 'group -> {position, orientation, frame}'
                                         type: object
                                     preset:
-                                        description: current | init | home
+                                        description: the preset it came from (current | init | home)
                                         type: string
                                     source:
                                         description: joints | cartesian
@@ -661,50 +672,30 @@ provides:
         /api/manipulation/plan:
             post:
                 description: >-
-                    Plan from where the arm is to the target (the body's, else the current one), collision-checked
-                    by the ManipulationModule: mode joint (default lv.manip.mode) plans to the groups' joints, mode
-                    cartesian a straight TCP path to the poses (with the hook; without it plan_to_poses). On success
-                    the plan is kept for Preview and Execute and every page draws its path. speed: the plan's speed
-                    scale 0.05-1 (default lv.manip.speed).
-                x-when: you want a collision-checked plan to the arm target
+                    Keep a plan made by the ManipulationModule (plan_to_joints / plan_to_poses, as summarized by a
+                    page: id, groups, mode, duration, jointNames, times, positions) with the target it was made for:
+                    every open page draws its path, and Preview and Execute use it. plan null drops it.
+                x-when: you made an arm plan every open page should show and run
                 requestBody:
                     content:
                         application/json:
                             schema:
                                 properties:
-                                    groups:
-                                        type: array
-                                    joints:
+                                    plan:
+                                        description: '{id, groups, mode, duration, jointNames, times, positions}'
+                                        type:
+                                            - object
+                                            - 'null'
+                                    target:
+                                        description: the target it was planned to
                                         type: object
-                                    mode:
-                                        description: joint | cartesian
-                                        type: string
-                                    poses:
-                                        type: object
-                                    speed:
-                                        description: 0.05-1
-                                        type: number
+                                required:
+                                    - plan
                                 type: object
         /api/manipulation/preview:
             post:
                 summary: Play the kept plan on the ghost arm in every open page (the real arm doesn't move).
                 x-when: you want to show the planned arm motion without moving the arm
-        /api/manipulation/execute:
-            post:
-                summary: Run the kept plan on the arm.
-                x-when: you want the arm to run the kept plan
-        /api/manipulation/cancel:
-            post:
-                summary: Stop planning or the running trajectory.
-                x-when: you need the arm's planning or motion stopped
-        /api/manipulation/clear:
-            post:
-                summary: Discard the kept plan.
-                x-when: you want the kept arm plan discarded
-        /api/manipulation/obstacles:
-            get:
-                summary: 'The planning scene''s obstacles: name -> pose.'
-                x-when: you need the arm planner's obstacles
         /api/manipulation/evaluate:
             post:
                 description: >-
@@ -734,7 +725,7 @@ provides:
                     What viser draws besides the arm (needs the hook): obstacles with their shapes (box, sphere,
                     cylinder, mesh vertices/faces, octree points), grasp proposals (pose, score; best first), the
                     last preview; each with a version, left out when ?obstacles=&grasps=&preview= already has it.
-                    Without the hook: obstacle poses only (type marker).
+                    Without the hook: hook false and no obstacles (the planner's get_obstacles RPC has their poses).
                 x-when: you need the arm planning scene's shapes and grasp proposals
         /api/manipulation/hook:
             get:
@@ -1060,6 +1051,31 @@ provides:
                                         maxItems: 3
                                         minItems: 2
                                         type: array
+                                type: object
+        /api/manipulation/cartesian:
+            post:
+                description: >-
+                    Plan a straight TCP path to poses {group: {position, orientation, frame}} in the planner's
+                    process (needs the hook), the auxiliary groups held; speed 0.05-1. Answers as plan_to_poses
+                    does: status {name}, message, plan {plan_id, trajectory {duration, joint_names, points}}. The
+                    plan isn't kept: api/manipulation/plan keeps it.
+                x-when: you want a straight-line TCP plan for the arm
+                requestBody:
+                    content:
+                        application/json:
+                            schema:
+                                properties:
+                                    auxiliary:
+                                        description: groups that keep their joints
+                                        type: array
+                                    poses:
+                                        description: 'group -> {position, orientation, frame}'
+                                        type: object
+                                    speed:
+                                        description: 0.05-1
+                                        type: number
+                                required:
+                                    - poses
                                 type: object
 nix:
     cache:

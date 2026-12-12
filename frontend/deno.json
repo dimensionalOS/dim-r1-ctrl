@@ -29,7 +29,11 @@
         "dimos-react/dim-app/events.js": "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/events.js",
         "dimos-react/dim-app/notify.js": "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/notify.js",
         "dimos-react/dim-app/topic.js": "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/topic.js",
-        "dimos-react/dim-app/zenoh.js": "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/zenoh.js"
+        "dimos-react/dim-app/zenoh.js": "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/zenoh.js",
+        "dim-app/dim_app.js": "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/dim_app.js",
+        "dim-app/dim_app.d.ts": "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/dim_app.d.ts",
+        "dim-app/rpc.js": "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/rpc.js",
+        "dim-app/rpc.d.ts": "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/rpc.d.ts"
     },
     "compilerOptions": {
         "jsx": "react-jsx",

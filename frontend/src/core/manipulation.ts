@@ -1,8 +1,9 @@
-// viser's manipulation panel for the arm mode, the page's side (server/src/manipulation.rs does the planner calls):
-// the selected planning groups, the target (joints per group and a TCP pose per pose-capable group, as viser's
-// sliders and gizmos), its feasibility (checked by the planner through dim-controller's hook, as viser does), Plan /
-// Preview / Execute / Cancel / Clear, and the planner's live state. Every action is the backend's endpoint, so the
-// agent and other open pages see the same target and plan (the `manipulation` event).
+// viser's manipulation panel for the arm mode: the selected planning groups, the target (joints per group and a TCP
+// pose per pose-capable group, as viser's sliders and gizmos), its feasibility (checked by the planner through
+// dim-controller's hook, as viser does), Plan / Preview / Execute / Cancel / Clear, and the planner's live state. The
+// planner's RPCs are the page's own (core/planner.ts); the backend keeps the target and the plan, so the agent and
+// other open pages see the same ones (the `manipulation` event), and asks the hook.
+import { enumValue, plannerCall, plannerState, jointStateMsg, poseStampedMsg, trajectoryOf } from "./planner.ts"
 import { persistentStore, Store } from "./store.ts"
 
 export type PlanningMode = "joint" | "cartesian"
@@ -125,6 +126,8 @@ export interface ManipulationState {
     reach: { reachable: boolean; positionError: number; angleError: number } | null
 }
 
+/** a plan as the pages keep it: its trajectory thinned to at most this many points (a plan has a few hundred) */
+const PREVIEW_POINTS = 120
 const POLL_MS = 700
 const WATCH_MS = 5000
 const CHECKING_STATUSES: Record<string, Feasibility> = {
@@ -215,33 +218,30 @@ export class Manipulation {
         this.#inFlight = true
         const planEpoch = this.#planEpoch
         try {
-            const answer = await this.#call("GET", "api/manipulation")
-            if (answer.available) {
-                const groups = (answer.groups as PlanningGroup[]) ?? []
-                const hadHook = this.state.get().hook !== null
-                const known = new Set(groups.map((group) => group.id))
-                const served = (answer.target as ManipulationTarget | null) ?? null
-                // a target left from another blueprint's planner (its groups aren't this one's) is no target
-                const target = this.#uncommitted ? this.state.get().target : served && served.groups.every((group) => known.has(group)) ? served : null
-                const changed = JSON.stringify(target) !== JSON.stringify(this.state.get().target)
-                this.state.update({
-                    available: true,
-                    error: null,
-                    planner: answer.state as PlannerState,
-                    groups,
-                    hook: (answer.hook as HookInfo | null) ?? null,
-                    target,
-                    ...(planEpoch === this.#planEpoch ? { plan: this.#samePlan(wholePlan(answer.plan as ManipulationPlan | null)) } : {}),
-                    ...(this.state.get().selected.length && this.state.get().selected.every((group) => known.has(group)) ? {} : { selected: defaultSelection(groups) }),
-                })
-                if (target && target.groups.length && !this.#uncommitted) {
-                    this.state.update({ selected: target.groups })
-                }
-                if (changed || (!hadHook && this.state.get().hook)) {
-                    this.#edited(false)
-                }
-            } else {
-                this.state.update({ available: false, error: String(answer.error ?? "no ManipulationModule answered") })
+            // the planner's state and groups (its RPCs), and the target, plan and hook the backend keeps
+            const [state, listed, answer] = await Promise.all([plannerCall("get_state"), plannerCall("list_planning_groups"), this.#call("GET", "api/manipulation")])
+            const groups = (listed as PlanningGroup[]) ?? []
+            const hadHook = this.state.get().hook !== null
+            const known = new Set(groups.map((group) => group.id))
+            const served = (answer.target as ManipulationTarget | null) ?? null
+            // a target left from another blueprint's planner (its groups aren't this one's) is no target
+            const target = this.#uncommitted ? this.state.get().target : served && served.groups.every((group) => known.has(group)) ? served : null
+            const changed = JSON.stringify(target) !== JSON.stringify(this.state.get().target)
+            this.state.update({
+                available: true,
+                error: null,
+                planner: plannerState(state as Record<string, unknown>) as unknown as PlannerState,
+                groups,
+                hook: (answer.hook as HookInfo | null) ?? null,
+                target,
+                ...(planEpoch === this.#planEpoch ? { plan: this.#samePlan(wholePlan(answer.plan as ManipulationPlan | null)) } : {}),
+                ...(this.state.get().selected.length && this.state.get().selected.every((group) => known.has(group)) ? {} : { selected: defaultSelection(groups) }),
+            })
+            if (target && target.groups.length && !this.#uncommitted) {
+                this.state.update({ selected: target.groups })
+            }
+            if (changed || (!hadHook && this.state.get().hook)) {
+                this.#edited(false)
             }
         } catch (error) {
             this.state.update({ available: false, error: String(error) })
@@ -391,24 +391,25 @@ export class Manipulation {
         }
     }
 
-    /** viser's Preset menu: Current, Init or Home joints for the selected groups. */
-    async preset(name: "current" | "init" | "home") {
-        try {
-            const answer = await this.#call("POST", "api/manipulation/target", { preset: name, groups: this.state.get().selected })
-            this.#remember(answer.target as ManipulationTarget)
-            this.state.update({ target: answer.target as ManipulationTarget, preview: null, reach: null })
-            this.#uncommitted = false
-            this.#edited(true)
-            this.#localSequence = this.state.get().targetSequence
-        } catch (error) {
-            this.state.update({ last: { action: "preset", ok: false, message: String(error) } })
+    /** viser's Preset menu: Current, Init or Home joints for the selected groups, from the planner's state. */
+    preset(name: "current" | "init" | "home") {
+        const { selected, planner } = this.state.get()
+        const joints: Record<string, number> = {}
+        for (const group of selected) {
+            const source = name === "current" ? planner?.groups[group]?.joints : planner?.groups[group]?.joint_presets[name]
+            if (!source) {
+                this.state.update({ last: { action: "preset", ok: false, message: `the planner has no ${name} preset for ${group}` } })
+                return
+            }
+            source.name.forEach((joint, index) => (joints[joint] = source.position[index]))
         }
+        this.setTarget({ groups: selected, joints, poses: {}, source: "joints", preset: name })
     }
 
-    async #act(action: string, path: string, body?: unknown) {
+    async #act(action: string, run: () => Promise<Record<string, unknown>>) {
         this.state.update({ busy: action })
         try {
-            const answer = await this.#call("POST", path, body)
+            const answer = await run()
             const ok = answer.ok !== false
             const message = String(answer.message ?? answer.status ?? "")
             this.state.update({ last: { action, ok, message } })
@@ -445,9 +446,10 @@ export class Manipulation {
         return busy === "plan" || busy === "execute" || ["EXECUTING", "PLANNING"].includes(planner?.operation_status.name ?? "") || planner?.execution_status.name === "EXECUTING"
     }
 
+    /** the planner takes a plan or an execute: idle, or holding the plan it made (dimos's OperationStatus has no COMPLETED) */
     #plannerIdle(): boolean {
         const status = this.state.get().planner?.operation_status.name
-        return status === "IDLE" || status === "COMPLETED"
+        return status === "IDLE" || status === "HAS_PLAN"
     }
 
     async plan() {
@@ -458,11 +460,50 @@ export class Manipulation {
         if (target && this.options.get().mode === "cartesian" && moved.some((group) => group in target!.poses)) {
             target = { ...target, poses: Object.fromEntries(Object.entries(target.poses).filter(([group]) => !moved.includes(group))) }
         }
-        const answer = await this.#act("plan", "api/manipulation/plan", target ? { ...target, mode: this.options.get().mode, speed: this.options.get().speed, from: "page" } : { from: "page" })
+        const answer = await this.#act("plan", () => this.#planTo(target))
         if (answer) {
             this.#planEpoch++
             this.state.update({ plan: wholePlan(answer.plan as ManipulationPlan | null), planSequence: answer.plan ? targetSequence : null, preview: null })
         }
+    }
+
+    /** viser's planning: mode joint plans to the selected groups' joints (plan_to_joints; with only poses,
+     * plan_to_poses solves them); mode cartesian plans a straight TCP path to the poses (the hook's, else plan_to_poses,
+     * which isn't straight). The plan (or none, when it failed, as the module drops it) goes to the backend for the
+     * other pages and Execute. */
+    async #planTo(target: ManipulationTarget | null): Promise<Record<string, unknown>> {
+        if (!target) {
+            throw new Error("no target: set one first")
+        }
+        const { mode, speed } = this.options.get()
+        const speedScale = Math.min(1, Math.max(0.05, speed))
+        const poses = Object.keys(target.poses).length ? target.poses : null
+        const toPoses = () => plannerCall("plan_to_poses", [Object.fromEntries(Object.entries(target.poses).map(([group, pose]) => [group, poseStampedMsg(pose)]))], { speed_scale: speedScale })
+        let result: Record<string, unknown>
+        if (mode === "joint" && Object.keys(target.joints).length) {
+            const goals = Object.fromEntries(target.groups.map((group) => {
+                const names = this.groupById(group)?.joint_names ?? []
+                const positions = names.map((name) => {
+                    if (!(name in target.joints)) {
+                        throw new Error(`no target for ${group}'s ${name}`)
+                    }
+                    return target.joints[name]
+                })
+                return [group, jointStateMsg(names, positions)]
+            }))
+            result = await plannerCall("plan_to_joints", [goals], { speed_scale: speedScale }) as Record<string, unknown>
+        } else if (mode === "cartesian" && poses) {
+            const auxiliary = target.groups.filter((group) => !(group in poses))
+            result = await this.#call("POST", "api/manipulation/cartesian", { poses, auxiliary, speed: speedScale }).catch(toPoses) as Record<string, unknown>
+        } else if (poses) {
+            result = await toPoses() as Record<string, unknown>
+        } else {
+            throw new Error(`${mode} mode needs ${mode === "cartesian" ? "a pose (drag the gizmo)" : "joints"}`)
+        }
+        const status = enumValue("PlanStatus", result.status).name
+        const plan = status === "SUCCEEDED" ? summarize(result.plan as Record<string, unknown>, target.groups, mode, target) : null
+        await this.#call("POST", "api/manipulation/plan", { plan, target, from: "page" })
+        return { ok: !!plan, status, message: result.message, plan }
     }
 
     /** Plans first when the target has no fresh plan yet: one press, not Plan then Preview. */
@@ -470,7 +511,7 @@ export class Manipulation {
         if (!(await this.#planned())) {
             return
         }
-        this.#act("preview", "api/manipulation/preview")
+        this.#act("preview", () => this.#call("POST", "api/manipulation/preview"))
         this.startPreview()
     }
     /** Whether a fresh plan for the target exists, planning it now if it doesn't. */
@@ -498,7 +539,16 @@ export class Manipulation {
             return
         }
         this.state.update({ preview: null })
-        this.#act("execute", "api/manipulation/execute")
+        this.#act("execute", async () => {
+            const planId = this.state.get().plan?.id
+            if (!planId) {
+                throw new Error("no plan to execute: Plan first")
+            }
+            // by its id, so a plan made elsewhere since isn't run instead
+            const result = await plannerCall("execute", { blocking: false, plan_id: planId }) as Record<string, unknown>
+            const status = enumValue("ExecutionStatus", result.status).name
+            return { ok: ["ACCEPTED", "EXECUTING", "COMPLETED"].includes(status ?? ""), status, message: result.message }
+        })
     }
 
     /** Loads the poses saved for `robot` (the URDF's name), once per name. */
@@ -563,14 +613,21 @@ export class Manipulation {
 
     cancel() {
         this.state.update({ preview: null })
-        this.#act("cancel", "api/manipulation/cancel")
+        this.#act("cancel", async () => {
+            const result = await plannerCall("cancel") as Record<string, unknown>
+            return { ok: true, status: enumValue("ExecutionStatus", result.status).name, message: result.message }
+        })
     }
 
     /** The plan, its preview and the target the gizmo moved: the arm's gizmo goes back to its tip (undo brings the target back). */
     clear() {
         this.#planEpoch++
         this.state.update({ plan: null, planSequence: null, preview: null })
-        this.#act("clear", "api/manipulation/clear")
+        this.#act("clear", async () => {
+            await this.#call("POST", "api/manipulation/plan", { plan: null, from: "page" })
+            const result = await plannerCall("clear_planned_path") as Record<string, unknown>
+            return { ok: enumValue("CommandStatus", result.status).name === "SUCCEEDED", message: result.message }
+        })
         if (this.state.get().target) {
             this.setTarget(null)
         }
@@ -620,6 +677,28 @@ export class Manipulation {
         const span = times[index] - times[Math.max(0, index - 1)]
         const fraction = index === 0 || span <= 0 ? 1 : Math.min(1, Math.max(0, (seconds - times[index - 1]) / span))
         return Object.fromEntries(jointNames.map((name, joint) => [name, before[joint] + (after[joint] - before[joint]) * fraction]))
+    }
+}
+
+/** A planner's PlanResult.plan as the pages keep it: id, groups, mode, duration, joint names, the trajectory thinned to
+ * PREVIEW_POINTS (its last point kept), and the target it was planned to. */
+export function summarize(plan: Record<string, unknown>, groups: string[], mode: PlanningMode, target: ManipulationTarget): ManipulationPlan {
+    const trajectory = trajectoryOf(plan.trajectory) ?? { duration: 0, joint_names: [], points: [] }
+    const step = Math.max(1, Math.ceil(trajectory.points.length / PREVIEW_POINTS))
+    const kept = trajectory.points.filter((_, index) => index % step === 0)
+    const last = trajectory.points.at(-1)
+    if (last && kept.at(-1) !== last) {
+        kept.push(last)
+    }
+    return {
+        id: String(plan.plan_id),
+        groups,
+        mode,
+        duration: trajectory.duration,
+        jointNames: trajectory.joint_names,
+        times: kept.map((point) => point.time_from_start),
+        positions: kept.map((point) => point.positions),
+        target,
     }
 }
 

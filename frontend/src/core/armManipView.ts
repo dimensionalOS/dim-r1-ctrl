@@ -10,6 +10,7 @@ import type { ArmControl } from "./arm.ts"
 import { isGripperJoint } from "./armTopics.ts"
 import { solveIk } from "dimos-react/three"
 import { Manipulation, type ManipulationTarget, type Pose } from "./manipulation.ts"
+import { flatPose, plannerCall } from "./planner.ts"
 import { basePose, Kinematics, type JointPositions, type RobotDescription, RobotModel, urdfPositions } from "./robotDescription.ts"
 import { Store } from "./store.ts"
 import type { UrdfSource } from "./urdfSource.ts"
@@ -450,6 +451,14 @@ export class ArmManipView {
                 return
             }
             const { scene } = answer
+            // without the hook: the planner's obstacle poses (its RPC), as markers
+            if (!answer.hook) {
+                const poses = (await plannerCall("get_obstacles")) as Record<string, Parameters<typeof flatPose>[0]>
+                scene.obstacles = Object.entries(poses ?? {}).flatMap(([name, raw]) => {
+                    const pose = flatPose(raw)
+                    return pose ? [{ name, type: "marker" as const, pose: { position: [pose.position.x, pose.position.y, pose.position.z] as Pose["position"], orientation: [pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w] as Pose["orientation"] } }] : []
+                })
+            }
             if (scene.obstacles) {
                 this.#drawObstacles(scene.obstacles)
             }

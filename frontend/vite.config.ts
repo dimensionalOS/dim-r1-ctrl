@@ -9,9 +9,9 @@ import { esmFetch } from "./tools/esm_fetch.ts"
 const desktop = process.env.DESKTOP_URL ?? "http://127.0.0.1:7077"
 const app = process.env.APP_NAME ?? "dim-r1-ctrl"
 const imports: Record<string, string> = JSON.parse(readFileSync(new URL("./deno.json", import.meta.url), "utf8")).imports
-// dimos-react: its TypeScript source at its tag on GitHub (deno.json's URLs, the same files deno and the tests read),
-// fetched and compiled into the page; its react, react-dom and three resolve to this page's own
-const dimosReact = Object.fromEntries(Object.entries(imports).filter(([name]) => name.startsWith("dimos-react")))
+// dimos-react and dim-app: their source at a tag on GitHub (deno.json's URLs, the same files deno and the tests read),
+// fetched and compiled into the page; dimos-react's react, react-dom and three resolve to this page's own
+const dimosReact = Object.fromEntries(Object.entries(imports).filter(([name]) => name.startsWith("dimos-react") || name.startsWith("dim-app/")))
 
 export default defineConfig({
     base: "./",

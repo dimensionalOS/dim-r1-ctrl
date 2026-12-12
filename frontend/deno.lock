@@ -1416,7 +1416,19 @@
     "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/vendor/zenoh-gateway/vendor/fzstd.js": "62697ddb03b9a9dde59eac9440b7495b114e617a1a92e22c6a67f4f9a38ac410",
     "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/vendor/zenoh-gateway/zenoh_gateway.js": "af7857c673b11e6945a39a7d1016a683a37080bf65ec1e7e3937edc44f42718d",
     "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/dim-app/zenoh.js": "ec3c3f77a95b8021765e2827cb51db4b5c6a2a9961c6bd00d579e6c5750968df",
-    "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/lcm_schemas.js": "baa989691a821e48eaa2789bdd3706b28a95977e872ac4a22b311e15f6cb331e"
+    "https://raw.githubusercontent.com/dimensionalOS/dimos-react/v0.4.0/src/vendor/lcm_schemas.js": "baa989691a821e48eaa2789bdd3706b28a95977e872ac4a22b311e15f6cb331e",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/dim_app.js": "b0febfd6f5f25385422958b573d2b081d5943f97bd84f8c1ad7004089e59d17b",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/msgs_fallback.js": "411d426b9574985a5dd33bc7eb89457dd197a4805260adf90d7c1211d69ea5f4",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/ros.js": "b49d4204cbf757fa049fed2ec46dab4ce4ce953a5a7559f1130ad0c0f82818a0",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/rpc.js": "ce3645ff0adf29f8ea917dd9ce433a9aaee2ed9967b15c77a7d4721414c935cd",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/topic.js": "dd7a9ac745de040d99301017e021f030914d836c61550078692573ef3d43ffa4",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/vendor/ros/chunk-TXCYK5H7.js": "0245d64766aa7ec74674efe71064a762da059b51c70c4d1ab95ac71e15deda30",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/vendor/ros/definitions.js": "d76036c93c1d74f1583817fa7d4f1fcaab2ba30d9d34341107ee0530110aaccd",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/vendor/ros/parser.js": "4d3496a233d3d92ecedc3610dd086add30704567fee4ae5c7cf56df0b40ffb45",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/vendor/ros/serialization.js": "d29b40c114d43ce2564590531f4ccc1af89cbf69fff2c363ad5a950f109a6a98",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/vendor/zenoh-gateway/vendor/fzstd.js": "62697ddb03b9a9dde59eac9440b7495b114e617a1a92e22c6a67f4f9a38ac410",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/vendor/zenoh-gateway/zenoh_gateway.js": "40927ef790002b5b4287b7863e0fedc1adb1d70f10d78ed2da72fcc4923e8317",
+    "https://raw.githubusercontent.com/jeff-hykin/dim-app/e3bb28720c9e8a3b4360f2c498a111118edb0402/source/zenoh.js": "c521b23be71f666a8622d56becdfdb7fb9ac55cc54d3edddc4cb3fadbbf6d810"
   },
   "workspace": {
     "dependencies": [
