@@ -2,6 +2,7 @@ import { assert, assertAlmostEquals, assertEquals } from "jsr:@std/assert@1"
 import { Vector3 } from "three"
 import { TfTree } from "dimos-react/three"
 import { isTreeTopic } from "../src/core/tfFeed.ts"
+import { onFakeClock } from "./fakeClock.ts"
 
 const yaw90: [number, number, number, number] = [0, 0, Math.SQRT1_2, Math.SQRT1_2]
 const none: [number, number, number, number] = [0, 0, 0, 1]
@@ -33,17 +34,17 @@ Deno.test("frames in different trees, or unknown ones, have no placement", () =>
     assertEquals(problems.roots, ["camera_root", "world"])
 })
 
-Deno.test("problems: double parents and staleness (static exempt)", async () => {
+Deno.test("problems: double parents and staleness (static exempt)", () => onFakeClock(async (time) => {
     const tree = new TfTree()
     tree.set("map", "base_link", [0, 0, 0], none, false)
     tree.set("odom", "base_link", [0, 0, 0], none, false)
     tree.set("map", "static_thing", [0, 0, 0], none, true)
     const snapshot = tree.snapshot("map")
     assertEquals(snapshot.problems.doubleParent, [["base_link", ["map", "odom"]]])
-    await new Promise((resolve) => setTimeout(resolve, 2100))
+    await time.tickAsync(2100)
     const later = tree.snapshot("map").problems
     assertEquals(later.stale, ["base_link"])
-})
+}))
 
 Deno.test("the default fixed frame prefers world-ish roots", () => {
     const tree = new TfTree()

@@ -5,6 +5,7 @@ import { decode } from "../src/core/lcm/lcm.ts"
 import { Store } from "../src/core/store.ts"
 import type { Connection } from "../src/core/transport.ts"
 import type { PadLike } from "../src/core/gamepad.ts"
+import { onFakeClock } from "./fakeClock.ts"
 
 function fakeBridge() {
     const puts: { key: string; axes: number[]; buttons: number[]; frame: string; sec: number }[] = []
@@ -27,13 +28,6 @@ function fakeBridge() {
     return { connection: { client, command: (key: string) => commanded.push(key) } as unknown as Connection, puts, opened, commanded }
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-/** waits until `done` holds (a loaded machine runs timers late), up to 2 s */
-const until = async (done: () => boolean) => {
-    for (const start = Date.now(); !done() && Date.now() - start < 2000;) {
-        await wait(5)
-    }
-}
 
 function pad(axes: number[], pressed: number[] = [], values: Record<number, number> = {}): PadLike {
     return {
@@ -63,7 +57,7 @@ Deno.test("the thumb sticks' Joy is a pad's four axes, y down +", () => {
     assertEquals(sticksJoy({ x: 0.25, y: 1 }, { x: -0.33333, y: 0 }), { axes: [0.25, -1, -0.333, 0], buttons: [] })
 })
 
-Deno.test("published on /joystick only when it changes, at most JOY_HZ, the latest wins; a release sends the rest once; then quiet", async () => {
+Deno.test("published on /joystick only when it changes, at most JOY_HZ, the latest wins; a release sends the rest once; then quiet", () => onFakeClock(async (time) => {
     const { connection, puts, opened } = fakeBridge()
     const joy = new JoyPublisher(connection, new Store<JoySettings>({ enabled: true }))
     joy.sample("gamepad", padJoy(pad([0, 0, 0, 0])))
@@ -73,35 +67,36 @@ Deno.test("published on /joystick only when it changes, at most JOY_HZ, the late
     assertEquals(puts[0].key, "dimos/joystick/sensor_msgs.Joy")
     assertEquals(puts[0].axes, [0, -0.5, 0, 0, 0, 0])
     assertEquals(puts[0].frame, "")
-    assertEquals(Math.abs(puts[0].sec - Date.now() / 1000) < 2, true, "stamped now")
+    assertEquals(puts[0].sec, Math.floor(Date.now() / 1000), "stamped now")
     // three changes inside one gap: one more message, the last of them
     joy.sample("gamepad", padJoy(pad([0, -0.6, 0, 0])))
     joy.sample("gamepad", padJoy(pad([0, -0.7, 0, 0])))
     joy.sample("gamepad", padJoy(pad([0, -0.8, 0, 0], [5])))
+    await time.tickAsync(1000 / JOY_HZ - 1)
     assertEquals(puts.length, 1, "not before the gap")
-    await until(() => puts.length >= 2)
+    await time.tickAsync(1)
     assertEquals(puts.length, 2)
     assertEquals(puts[1].axes[1], -0.8)
     assertEquals(puts[1].buttons[5], 1)
     // held still: nothing
     for (let index = 0; index < 5; index++) {
         joy.sample("gamepad", padJoy(pad([0, -0.8, 0, 0], [5])))
-        await wait(20)
+        await time.tickAsync(20)
     }
     assertEquals(puts.length, 2, "an unchanged pad sends nothing")
     joy.release("gamepad")
-    await until(() => puts.length >= 3)
+    await time.tickAsync(1000 / JOY_HZ)
     assertEquals(puts.length, 3)
     assertEquals(puts[2].axes, [0, 0, 0, 0, 0, 0])
     assertEquals(puts[2].buttons.every((button) => button === 0), true)
     joy.release("gamepad")
     joy.sample("gamepad", padJoy(pad([0, 0, 0, 0])))
-    await wait(150)
+    await time.tickAsync(150)
     assertEquals(puts.length, 3, "quiet at rest")
     joy.dispose()
-})
+}))
 
-Deno.test("a change undone inside the gap sends nothing; each source has its own gap", async () => {
+Deno.test("a change undone inside the gap sends nothing; each source has its own gap", () => onFakeClock(async (time) => {
     const { connection, puts } = fakeBridge()
     const joy = new JoyPublisher(connection, new Store<JoySettings>({ enabled: true }))
     const keys = (held: string[]) => keyboardJoy(held, { shift: false, ctrl: false, space: false })
@@ -110,15 +105,15 @@ Deno.test("a change undone inside the gap sends nothing; each source has its own
     assertEquals(puts.length, 2, "another source isn't held by the keyboard's gap")
     joy.sample("keyboard", keys(["KeyW", "KeyA"]))
     joy.sample("keyboard", keys(["KeyW"]))
-    await wait(1000 / JOY_HZ + 30)
+    await time.tickAsync(1000 / JOY_HZ + 30)
     assertEquals(puts.length, 2)
     joy.sample("keyboard", keys([]))
-    await wait(1000 / JOY_HZ + 30)
+    await time.tickAsync(1000 / JOY_HZ + 30)
     assertEquals(puts.at(-1)!.buttons, [0, 0, 0, 0, 0, 0, 0, 0, 0], "the key-up's rest")
     joy.dispose()
-})
+}))
 
-Deno.test("turned off mid-hold: the rest goes out at once, then nothing; turned on again, it publishes", async () => {
+Deno.test("turned off mid-hold: the rest goes out at once, then nothing; turned on again, it publishes", () => onFakeClock(async (time) => {
     const { connection, puts } = fakeBridge()
     const settings = new Store<JoySettings>({ enabled: true })
     const joy = new JoyPublisher(connection, settings)
@@ -127,25 +122,25 @@ Deno.test("turned off mid-hold: the rest goes out at once, then nothing; turned 
     assertEquals(puts.length, 2)
     assertEquals(puts[1].axes, [0, 0, 0, 0, 0, 0])
     joy.sample("gamepad", padJoy(pad([0.5, 0, 0, 0])))
-    await wait(150)
+    await time.tickAsync(150)
     assertEquals(puts.length, 2, "off: nothing")
     settings.set({ enabled: true })
     joy.sample("gamepad", padJoy(pad([0.5, 0, 0, 0])))
-    await wait(1000 / JOY_HZ + 30)
+    await time.tickAsync(1000 / JOY_HZ + 30)
     assertEquals(puts.at(-1)!.axes[0], 0.5)
     joy.dispose()
-})
+}))
 
-Deno.test("the topic is the setting's (blank = /joystick); changing it opens a publisher there", async () => {
+Deno.test("the topic is the setting's (blank = /joystick); changing it opens a publisher there", () => onFakeClock(async (time) => {
     const { connection, puts, opened } = fakeBridge()
     const settings = new Store<JoySettings>({ enabled: true, topic: "/pad_raw" })
     const joy = new JoyPublisher(connection, settings)
     joy.sample("gamepad", padJoy(pad([1, 0, 0, 0])))
     assertEquals(puts.at(-1)!.key, "dimos/pad_raw/sensor_msgs.Joy")
     settings.set({ enabled: true, topic: " " })
-    await wait(1000 / JOY_HZ + 30)
+    await time.tickAsync(1000 / JOY_HZ + 30)
     joy.sample("gamepad", padJoy(pad([0.5, 0, 0, 0])))
     assertEquals(puts.at(-1)!.key, "dimos/joystick/sensor_msgs.Joy")
     assertEquals(opened, ["dimos/pad_raw/sensor_msgs.Joy", "dimos/joystick/sensor_msgs.Joy"])
     joy.dispose()
-})
+}))

@@ -1,7 +1,7 @@
 // UrdfSource (core/urdfSource.ts): "*.urdf" on /render_file_request asks for the URDF, on subscribing and on every connect,
 // re-sent until it comes on /file_info (the first can beat the subscription), and an empty reply isn't a URDF.
 import { assertEquals } from "jsr:@std/assert@1"
-import { FakeTime } from "jsr:@std/testing@1/time"
+import { onFakeClock } from "./fakeClock.ts"
 import { DOMParser } from "npm:@xmldom/xmldom@0.8.10"
 import { decode, encode } from "../src/core/lcm/lcm.ts"
 import { Store } from "../src/core/store.ts"
@@ -55,15 +55,6 @@ function fakeConnection(state: ConnectionState["state"] = "connected") {
     return { connection: connection as unknown as Connection, requests, legacyRequests, urdf, robotDescription, connect, options }
 }
 
-/** runs `body` on a fake clock: its timers fire only when it ticks, Date.now() moves only with them */
-async function onFakeClock(body: (time: FakeTime) => Promise<void>) {
-    const time = new FakeTime()
-    try {
-        await body(time)
-    } finally {
-        time.restore()
-    }
-}
 
 Deno.test("subscribing asks for the URDF at once, again until it comes, then not", () =>
     onFakeClock(async (time) => {

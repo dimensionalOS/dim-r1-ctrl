@@ -33,12 +33,32 @@ let database: Promise<IDBDatabase | null> | null = null
 export function resetCacheConnection() {
     database = null
 }
+
+/** cache work not yet finished: a write's transaction, the "used" mark of a read, the old cache's deletion */
+const unfinished = new Set<Promise<unknown>>()
+/** Counts `work` as cache work until it settles (cacheSettled waits for it). */
+export function cacheWork<T>(work: Promise<T>): Promise<T> {
+    unfinished.add(work)
+    work.finally(() => unfinished.delete(work)).catch(() => {})
+    return work
+}
+/** settles once an IndexedDB request or transaction is done, however it ends */
+const ended = (target: IDBRequest | IDBTransaction, events: string[]) =>
+    cacheWork(new Promise<void>((resolve) => events.forEach((event) => target.addEventListener(event, () => resolve()))))
+/** Resolves once every cache write, read mark and deletion started so far has finished (tests). */
+export async function cacheSettled(): Promise<void> {
+    while (unfinished.size) {
+        await Promise.allSettled([...unfinished])
+    }
+}
 function openCache(): Promise<IDBDatabase | null> {
     database ??= new Promise((resolve) => {
         try {
-            indexedDB.deleteDatabase(OLD_DB_NAME)
+            ended(indexedDB.deleteDatabase(OLD_DB_NAME), ["success", "error", "blocked"])
             // version 2: "used" (URL → Date.now()) apart from "files" (URL → CachedFile); version 1's files kept `used` inside
             const request = indexedDB.open(DB_NAME, 2)
+            // still open after "blocked": it finishes once the other tab lets go
+            ended(request, ["success", "error"])
             request.onupgradeneeded = () => {
                 const db = request.result
                 for (const name of [...db.objectStoreNames]) {
@@ -85,7 +105,9 @@ export async function cachedFile(base: string): Promise<CachedFile | null> {
                     resolve(null)
                     return
                 }
-                db!.transaction("used", "readwrite").objectStore("used").put(Date.now(), base)
+                const mark = db!.transaction("used", "readwrite")
+                ended(mark, ["complete", "abort", "error"])
+                mark.objectStore("used").put(Date.now(), base)
                 resolve(entry)
             }
             request.onerror = () => resolve(null)
@@ -95,11 +117,17 @@ export async function cachedFile(base: string): Promise<CachedFile | null> {
     })
 }
 
-/** Keeps a file under its URL (without its query) and hash, evicting the least recently used past MAX_CACHED_FILES. */
-export async function storeFile(base: string, hash: string, data: Uint8Array) {
+/** Keeps a file under its URL (without its query) and hash, evicting the least recently used past MAX_CACHED_FILES;
+ * resolves once that's committed (or failed). */
+export function storeFile(base: string, hash: string, data: Uint8Array): Promise<void> {
+    return cacheWork(storeFileNow(base, hash, data))
+}
+
+async function storeFileNow(base: string, hash: string, data: Uint8Array) {
     const db = await openCache()
     try {
         const transaction = db!.transaction(["files", "used"], "readwrite")
+        const committed = ended(transaction, ["complete", "abort", "error"])
         const [files, used] = [transaction.objectStore("files"), transaction.objectStore("used")]
         const started = performance.now()
         transaction.oncomplete = () => meshLog(`stored ${base.split("/").pop()} (${megabytes(data.byteLength)}) in ${Math.round(performance.now() - started)} ms`)
@@ -115,6 +143,7 @@ export async function storeFile(base: string, hash: string, data: Uint8Array) {
                 used.delete(key)
             }
         }
+        await committed
     } catch (error) {
         // full or unavailable: the next load asks the robot again
         meshLog(`storing ${base} failed:`, error)

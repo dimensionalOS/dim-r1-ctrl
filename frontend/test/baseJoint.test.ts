@@ -13,6 +13,7 @@ import wheeled from "../src/profile/wheeled.ts"
 import { keyBindings } from "../src/ui/keymap.ts"
 import type { Module } from "../src/core/cmdvel.ts"
 import type { Connection } from "../src/core/transport.ts"
+import { onFakeClock } from "./fakeClock.ts"
 
 const JOINT_STATE = "sensor_msgs.JointState"
 const TORSO = [1, 2, 3, 4].map((index) => `r1pro/torso_joint${index}`)
@@ -43,7 +44,6 @@ function setup() {
     return { drive, arm, puts, sendState, targets, dispose: () => (arm.dispose(), drive.dispose()) }
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const R1_COMMAND = "dimos/r1pro/joint_command/sensor_msgs.JointState"
 
 Deno.test("movable joints: not grippers, a twist base's virtual joints, wheels or steering; the pick defaults to a torso joint", () => {
@@ -63,20 +63,14 @@ Deno.test("R1 topics: the joint state is the bridge's /coordinator/joint_state, 
     assertEquals(armTopics({ bp: R1_COORDINATOR }, []).jointState, "/coordinator_joint_state")
 })
 
-Deno.test("a held jog of the picked joint goes to the profile's joint topic, at most LEAD_S ahead; a release holds it", async () => {
+Deno.test("a held jog of the picked joint goes to the profile's joint topic, at most LEAD_S ahead; a release holds it", () => onFakeClock(async (time) => {
     const { drive, arm, targets, sendState, dispose } = setup()
     drive.settings.update({ joint: "r1pro/torso_joint2" })
     assertEquals(pickedJoint(arm, drive), "r1pro/torso_joint2")
     jogPicked(arm, drive, -1)
-    // held long enough to reach its lead (a loaded machine runs timers late: up to 2 s)
+    // held long enough to reach its lead
     const lead = -0.5 - arm.settings.get().jointSpeed * LEAD_S
-    for (const start = Date.now(); Date.now() - start < 2000;) {
-        await wait(20)
-        const last = targets(R1_COMMAND).at(-1)
-        if (Date.now() - start >= 300 && last && Math.abs(last.position[0] - lead) < 1e-9) {
-            break
-        }
-    }
+    await time.tickAsync(300)
     const sent = targets(R1_COMMAND)
     assert(sent.length >= 4)
     assertEquals(sent.at(-1)!.name, ["r1pro/torso_joint2"])
@@ -90,7 +84,7 @@ Deno.test("a held jog of the picked joint goes to the profile's joint topic, at 
     arm.releaseJoint()
     assert(targets("dimos/joint_command/sensor_msgs.JointState").length >= 1)
     dispose()
-})
+}))
 
 Deno.test("driving's STOP holds a jogging joint; a halt holds it and refuses a new jog until resume", () => {
     const { drive, arm, puts, targets, dispose } = setup()

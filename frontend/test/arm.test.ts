@@ -13,6 +13,7 @@ import mock from "./fixtures/blueprint_coordinator-mock.json" with { type: "json
 import keyboardXarm7 from "./fixtures/blueprint_keyboard-teleop-xarm7.json" with { type: "json" }
 import teleopXarm7 from "./fixtures/blueprint_coordinator-teleop-xarm7.json" with { type: "json" }
 import go2 from "./fixtures/blueprint_unitree-go2.json" with { type: "json" }
+import { onFakeClock } from "./fakeClock.ts"
 
 // deno-lint-ignore no-explicit-any
 type Any = any
@@ -46,7 +47,6 @@ function fakeBridge() {
     return { connection, puts, deadmen, sendState }
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const JOINTS = ["arm/joint1", "arm/joint2", "arm/joint3"]
 
 function setup(blueprint: Any = mock) {
@@ -90,10 +90,10 @@ Deno.test("messages are dimos's LCM types, and round-trip", () => {
     assertEquals(twist.header.frame_id, "")
 })
 
-Deno.test("a held joint jog: the target creeps ahead but never more than LEAD_S of motion; a release holds where it is", async () => {
+Deno.test("a held joint jog: the target creeps ahead but never more than LEAD_S of motion; a release holds where it is", () => onFakeClock(async (time) => {
     const { arm, puts, sendState, dispose } = setup()
     arm.jogJoint("arm/joint2", 1)
-    await wait(400)
+    await time.tickAsync(400)
     const targets = puts.filter((put) => put.key === "dimos/joint_command/sensor_msgs.JointState").map((put) => decode("sensor_msgs.JointState", put.bytes))
     assert(targets.length >= 5)
     assertEquals(targets.at(-1)!.name, ["arm/joint2"])
@@ -105,10 +105,10 @@ Deno.test("a held joint jog: the target creeps ahead but never more than LEAD_S 
     assertEquals(hold.name, ["arm/joint2"])
     assertAlmostEquals(hold.position[0], 0.58)
     const count = puts.length
-    await wait(150)
+    await time.tickAsync(150)
     assertEquals(puts.length, count, "nothing after the hold")
     dispose()
-})
+}))
 
 Deno.test("sliders and home send JointState targets; home zero skips no arm joint", () => {
     const { arm, puts, dispose } = setup()
@@ -121,10 +121,10 @@ Deno.test("sliders and home send JointState targets; home zero skips no arm join
     dispose()
 })
 
-Deno.test("end effector: TwistStamped at the speeds while held, a zero deadman, zeros after release, then quiet", async () => {
+Deno.test("end effector: TwistStamped at the speeds while held, a zero deadman, zeros after release, then quiet", () => onFakeClock(async (time) => {
     const { arm, puts, deadmen, dispose } = setup(keyboardXarm7)
     arm.setEe("keys", { z: 1, yaw: -1 })
-    await wait(150)
+    await time.tickAsync(150)
     const key = "dimos/ee_twist_command/geometry_msgs.TwistStamped"
     const moving = decode("geometry_msgs.TwistStamped", puts.filter((put) => put.key === key).at(-1)!.bytes)
     assertAlmostEquals(moving.twist.linear.z, armProfile.arm!.linear)
@@ -133,14 +133,14 @@ Deno.test("end effector: TwistStamped at the speeds while held, a zero deadman, 
     const zero = decode("geometry_msgs.TwistStamped", deadmen[0].bytes)
     assertEquals([zero.twist.linear.z, zero.twist.angular.z], [0, 0])
     arm.setEe("keys", {})
-    await wait(700)
+    await time.tickAsync(700)
     const last = decode("geometry_msgs.TwistStamped", puts.filter((put) => put.key === key).at(-1)!.bytes)
     assertEquals([last.twist.linear.z, last.twist.angular.z], [0, 0])
     const count = puts.length
-    await wait(200)
+    await time.tickAsync(200)
     assertEquals(puts.length, count, "quiet once the stop is sent")
     dispose()
-})
+}))
 
 Deno.test("gripper: Float32 0 closed … 1 open on every gripper topic, or one", () => {
     const { arm, puts, dispose } = setup(teleopXarm7)
@@ -153,13 +153,13 @@ Deno.test("gripper: Float32 0 closed … 1 open on every gripper topic, or one",
     dispose()
 })
 
-Deno.test("a command that moves nothing is reported", async () => {
+Deno.test("a command that moves nothing is reported", () => onFakeClock(async (time) => {
     const { arm, sendState, dispose } = setup()
     arm.setJoint("arm/joint1", 0.3)
-    await wait(1700)
+    await time.tickAsync(1700)
     assertEquals(arm.state.get().response, "no-response")
     arm.setJoint("arm/joint1", 0.3)
     sendState(JOINTS, [0.1, 0.5, -0.25])
     assertEquals(arm.state.get().response, "moved")
     dispose()
-})
+}))
