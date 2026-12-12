@@ -774,8 +774,8 @@ dimos-react's, the 3D view dimos-react's `Viewer` with this app's layer colors, 
 | [ui/MapPanel.tsx:943](../frontend/src/ui/MapPanel.tsx#L943) map scale bar font | `ui-monospace, monospace` | `--mono` |
 | [frontend/public/icon.svg](../frontend/public/icon.svg) the page's favicon | 8 fixed colors | new: `icon` primary / secondary (one icon.svg) |
 | [icon.svg](../icon.svg) the app's icon | same 8 colors | new: `icon` primary / secondary, light / dark var |
-| [frontend/public/robots/*.svg](../frontend/public/robots) robot-type icons (10 files) | per-type accent, `#c4e9f9`, `#1a1d2e`, `#2b3678`, ... | new: `icon` vars (one file per type) |
-| [ui/RobotIcon.tsx:9](../frontend/src/ui/RobotIcon.tsx#L9) picks `<type>.svg` or `<type>_research.svg` by dark / light | a light / dark file pair | one icon per type reading the `icon` vars |
+| [frontend/public/robots/*.svg](../frontend/public/robots) robot-type icons (one file per type) | per-type accent, `#c4e9f9`, `#1a1d2e`, `#2b3678`, ... as fallbacks | done: `var(--dimos-desktop--robot--icon-…, today's colors mixed by --dimos-desktop--mode--dark)` |
+| [ui/RobotIcon.tsx](../frontend/src/ui/RobotIcon.tsx) draws `<type>.svg` inline | one file per type | done: the inline SVG reads the theme's variables |
 
 ## (c) Legitimately fixed
 

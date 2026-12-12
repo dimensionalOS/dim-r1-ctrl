@@ -801,6 +801,7 @@ html.locked-viewport, html.locked-viewport body { touch-action: none; overscroll
 .robot-type-row { display: flex; align-items: center; gap: 10px; }
 .robot-type-row .dr-select { flex: 1; }
 .robot-icon { flex: none; display: block; }
+.robot-icon > svg { display: block; width: 100%; height: 100%; }
 
 /* arm panel */
 .joint-row { display: grid; grid-template-columns: 58px 30px 1fr 30px 56px; align-items: center; gap: 6px; padding: 3px 0; }
