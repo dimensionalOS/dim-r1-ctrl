@@ -12,20 +12,9 @@ import { releaseAllThumbSticks } from "dimos-react"
 
 export const gamepadStatus = new Store<GamepadStatus>(noPad())
 
-/**
- * The page has the user's focus: this document, or, inside Desktop's shell (a same-origin frame), the shell around it
- * (a Steam Deck user never clicks into the frame: the shell's focus counts). Another window or app: no.
- */
+/** The page has the user's focus: this document, or Desktop's shell around it (it marks the page data-dimos-shell-focused). */
 function pageHasFocus(): boolean {
-    if (document.hasFocus()) {
-        return true
-    }
-    try {
-        return window.top !== window && !!window.top?.document.hasFocus()
-    } catch {
-        // a cross-origin parent: only this document's own focus counts
-        return false
-    }
+    return document.hasFocus() || document.documentElement.hasAttribute("data-dimos-shell-focused")
 }
 
 /** how often a connected pad is read (ms; the drive publishes at its own rate) */

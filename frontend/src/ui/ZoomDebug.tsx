@@ -64,7 +64,7 @@ export function ZoomDebug() {
         const onPage = (event: Event) => zoomDebug.log(`${event.type}${event.type === "visibilitychange" ? ` ${document.visibilityState}` : ""}`)
         ON_CAMERA.forEach((type) => addEventListener(type, onCamera, { capture: true, passive: true }))
         ON_PAGE.forEach((type) => (type === "visibilitychange" ? document : globalThis).addEventListener(type, onPage, true))
-        const refresh = () => setHeader(`${innerWidth}x${innerHeight} iframe=${globalThis.top !== globalThis.self} | ${touchActions()} | ${navigator.userAgent}`)
+        const refresh = () => setHeader(`${innerWidth}x${innerHeight} framed=${document.documentElement.hasAttribute("data-dimos-framed")} | ${touchActions()} | ${navigator.userAgent}`)
         refresh()
         const timer = setInterval(refresh, 2000)
         return () => {

@@ -14,7 +14,7 @@ const startedAt = performance.now()
 function initialEnabled(): boolean {
     const asked = (search: string) => new URLSearchParams(search).get("debug")?.split(",").includes("zoom")
     try {
-        if (asked(location.search) || asked(globalThis.top?.location.search ?? "")) {
+        if (asked(location.search)) {
             return true
         }
     } catch {

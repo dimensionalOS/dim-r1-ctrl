@@ -1,5 +1,5 @@
 title: R1 Ctrl
-spec-version: v1.9 # the dimos.yaml spec version this file follows
+spec-version: v1.11 # the dimos.yaml spec version this file follows
 theme: 2 # pages read only the --dimos-desktop--… theme variables (/theme.css without the old short names)
 version: "0.5.1"
 uses:
@@ -1083,3 +1083,59 @@ nix:
             - packages.aarch64-darwin.dimosApp-aarch64-linux
         x86_64-linux:
             - packages.aarch64-darwin.dimosApp-x86_64-linux
+
+# what the pages use of Desktop's page that isn't an endpoint (spec v1.11)
+frontend:
+    css:
+        - --dim-inset-bottom
+        - --dim-inset-left
+        - --dim-inset-right
+        - --dimos-desktop--compat--accent
+        - --dimos-desktop--effect--blur
+        - --dimos-desktop--effect--glow-accent
+        - --dimos-desktop--effect--radius-lg
+        - --dimos-desktop--effect--radius-md
+        - --dimos-desktop--effect--radius-pill
+        - --dimos-desktop--effect--radius-round
+        - --dimos-desktop--effect--radius-sm
+        - --dimos-desktop--effect--shadow
+        - --dimos-desktop--effect--shadow-lg
+        - --dimos-desktop--effect--shadow-md
+        - --dimos-desktop--font--body
+        - --dimos-desktop--font--display
+        - --dimos-desktop--font--hud
+        - --dimos-desktop--font--mono
+        - --dimos-desktop--icon--primary
+        - --dimos-desktop--icon--secondary
+        - --dimos-desktop--line--hair
+        - --dimos-desktop--line--normal
+        - --dimos-desktop--line--ok
+        - --dimos-desktop--line--strong
+        - --dimos-desktop--line--warn
+        - --dimos-desktop--mode--dark
+        - --dimos-desktop--overlay--card
+        - --dimos-desktop--overlay--scrim
+        - --dimos-desktop--primary--bg--input
+        - --dimos-desktop--primary--bg--page
+        - --dimos-desktop--primary--bg--panel
+        - --dimos-desktop--primary--bg--raised
+        - --dimos-desktop--primary--fg--accent
+        - --dimos-desktop--primary--fg--accent-alt
+        - --dimos-desktop--primary--fg--danger
+        - --dimos-desktop--primary--fg--info
+        - --dimos-desktop--primary--fg--muted
+        - --dimos-desktop--primary--fg--normal
+        - --dimos-desktop--primary--fg--ok
+        - --dimos-desktop--primary--fg--violet
+        - --dimos-desktop--primary--fg--warn
+        - --dimos-desktop--shell--backdrop
+        - --dimos-desktop--shell--close
+        - --dimos-desktop--shell--close-hover
+        - --dimos-desktop--solid--fg--normal
+        - --dimos-desktop--state--hover
+        - --dimos-desktop--text--label-case
+        - --dimos-desktop--text--label-track
+        - --dimos-desktop--tint--bg--selected
+        - --dimos-desktop--view--bg
+    storage:
+        controller.record.advanced: shared with the Controller (the recorder's advanced options)
