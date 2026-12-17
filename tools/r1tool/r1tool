@@ -1,0 +1,372 @@
+#!/usr/bin/env -S deno run -A
+// r1tool: R1 Pro chores run from your own machine over ssh. `wifi` = experiment on the R1's Wi-Fi without risking
+// the robot: every change is runtime-only, a root watchdog on the R1 restores the original Wi-Fi when keepalives stop,
+// and a root reboot timer is the slower backstop.
+import { Command } from "jsr:@cliffy/command@1.0.0-rc.7"
+import { $ } from "https://esm.sh/dax-sh@0.42.0"
+
+const here = new URL(".", import.meta.url).pathname
+const R1_DIR = "/run/r1wifi"
+
+const ssh = (host, cmd) => $`ssh -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 ${host} ${cmd}`
+// sudo with the password on stdin (R1 default: nvidia), so nothing ever waits at a prompt
+const sudo = (host, password, cmd) =>
+    ssh(host, `sudo -S -p '' bash -c ${$.escapeArg(cmd)}`).stdinText(`${password}\n`)
+
+const hostOption = (command) =>
+    command
+        .globalOption("--host <host:string>", "ssh target", { default: Deno.env.get("R1_HOST") ?? "nvidia@100.68.53.40" })
+        .globalOption("--password <password:string>", "sudo password on the R1", {
+            default: Deno.env.get("R1_SUDO_PASSWORD") ?? "nvidia",
+        })
+
+async function pushFailsafe(host, password) {
+    const script = await Deno.readTextFile(`${here}/wifi_failsafe.sh`)
+    await ssh(host, "cat > /tmp/r1wifi_failsafe.sh").stdinText(script)
+    await sudo(
+        host,
+        password,
+        `install -d -m 755 ${R1_DIR} && install -m 755 -o root -g root /tmp/r1wifi_failsafe.sh ${R1_DIR}/failsafe.sh && rm /tmp/r1wifi_failsafe.sh`,
+    )
+}
+
+const wifi = new Command()
+    .description("Wi-Fi experiments with failsafes (runtime-only changes, auto-restore, reboot backstop)")
+    .action(function () {
+        this.showHelp()
+    })
+    .command("arm", "Record the current Wi-Fi state, start the restore watchdog and (re)start the reboot timer")
+    .option("--ttl <seconds:integer>", "restore when no keepalive arrived for this long", { default: 150 })
+    .option("--reboot-min <minutes:integer>", "reboot the R1 this long from now (re-arming pushes it back)", {
+        default: 30,
+    })
+    .action(async ({ host, password, ttl, rebootMin }) => {
+        await pushFailsafe(host, password)
+        await sudo(
+            host,
+            password,
+            [
+                `${R1_DIR}/failsafe.sh snapshot`,
+                `touch ${R1_DIR}/keepalive && chown $SUDO_USER ${R1_DIR}/keepalive && rm -f ${R1_DIR}/disarm`,
+                `systemctl stop r1wifi-watchdog.service r1wifi-reboot.timer 2>/dev/null; systemctl reset-failed 'r1wifi-*' 2>/dev/null`,
+                `systemd-run --quiet --collect --unit=r1wifi-watchdog ${R1_DIR}/failsafe.sh watchdog ${ttl}`,
+                `systemd-run --quiet --collect --unit=r1wifi-reboot --on-active=${rebootMin}min --timer-property=AccuracySec=1s /bin/systemctl reboot`,
+                `${R1_DIR}/failsafe.sh status`,
+            ].join("; "),
+        )
+        console.log(`armed: restore after ${ttl}s without a keepalive, reboot in ${rebootMin} min. Now run: r1tool wifi keepalive`)
+    })
+    .command("keepalive", "Keep the watchdog from restoring while this runs (touches the R1's keepalive file)")
+    .option("--every <seconds:integer>", "how often", { default: 20 })
+    .option("--reboot-min <minutes:integer>", "every 5 min, push the reboot timer back to this far out (0 = leave it)", {
+        default: 30,
+    })
+    .action(async ({ host, password, every, rebootMin }) => {
+        let lastRearm = Date.now()
+        while (true) {
+            const result = await ssh(host, `touch ${R1_DIR}/keepalive`).timeout(`${every}s`).noThrow().quiet()
+            let note = ""
+            if (result.code === 0 && rebootMin > 0 && Date.now() - lastRearm > 5 * 60_000) {
+                // only while armed: a disarmed R1 gets no reboot timer back
+                const rearm = await sudo(
+                    host,
+                    password,
+                    `systemctl is-active -q r1wifi-reboot.timer && systemctl stop r1wifi-reboot.timer && systemd-run --quiet --collect --unit=r1wifi-reboot --on-active=${rebootMin}min --timer-property=AccuracySec=1s /bin/systemctl reboot && echo rearmed`,
+                ).timeout("30s").noThrow().text()
+                lastRearm = Date.now()
+                note = rearm.includes("rearmed") ? `, reboot pushed to ${rebootMin} min` : ", reboot timer not armed"
+            }
+            console.log(`${new Date().toISOString()} keepalive ${result.code === 0 ? "ok" : "FAILED"}${note}`)
+            await $.sleep(`${every}s`)
+        }
+    })
+    .command("disarm", "Stop the watchdog and the reboot timer, keeping the Wi-Fi as it is now")
+    .action(async ({ host, password }) => {
+        await sudo(
+            host,
+            password,
+            `touch ${R1_DIR}/disarm; systemctl stop r1wifi-watchdog.service r1wifi-reboot.timer 2>/dev/null; rm -f ${R1_DIR}/disarm; ${R1_DIR}/failsafe.sh status`,
+        )
+    })
+    .command("restore", "Put the recorded Wi-Fi state back now")
+    .action(async ({ host, password }) => {
+        await sudo(host, password, `${R1_DIR}/failsafe.sh restore`)
+    })
+    .command("status", "Snapshot, keepalive age, driver, link and the r1wifi units")
+    .action(async ({ host, password }) => {
+        await sudo(host, password, `${R1_DIR}/failsafe.sh status; tail -n 8 ${R1_DIR}/log 2>/dev/null`)
+    })
+    .command("doctor", "Start (or restart) the R1-side watcher that resets Block Ack / reassociates when the downlink sticks at MCS0")
+    .action(async ({ host, password }) => {
+        await pushFailsafe(host, password)
+        await sudo(
+            host,
+            password,
+            `systemctl stop r1wifi-doctor.service 2>/dev/null; systemctl reset-failed r1wifi-doctor 2>/dev/null; systemd-run --quiet --collect --unit=r1wifi-doctor ${R1_DIR}/failsafe.sh doctor && systemctl is-active r1wifi-doctor`,
+        )
+    })
+    .command("persist", "Make the doctor survive reboots (a systemd service + its script under /usr/local); --undo removes both")
+    .option("--undo", "remove the service and script, stop the doctor")
+    .action(async ({ host, password, undo }) => {
+        await pushFailsafe(host, password)
+        if (undo) {
+            await sudo(
+                host,
+                password,
+                `systemctl disable --now r1wifi-doctor-persist.service 2>/dev/null; rm -f /etc/systemd/system/r1wifi-doctor-persist.service /usr/local/lib/r1wifi/failsafe.sh; rmdir /usr/local/lib/r1wifi 2>/dev/null; systemctl daemon-reload; echo removed`,
+            )
+            return
+        }
+        const unit = [
+            "[Unit]",
+            "Description=R1 Wi-Fi doctor: unsticks the downlink when the AP sticks at VHT MCS0 (dim-r1-ctrl tools/r1tool)",
+            "After=NetworkManager.service",
+            "",
+            "[Service]",
+            "ExecStart=/usr/local/lib/r1wifi/failsafe.sh doctor",
+            "Restart=always",
+            "RestartSec=30",
+            "",
+            "[Install]",
+            "WantedBy=multi-user.target",
+        ].join("\n")
+        await sudo(
+            host,
+            password,
+            [
+                `install -d /usr/local/lib/r1wifi && install -m 755 ${R1_DIR}/failsafe.sh /usr/local/lib/r1wifi/failsafe.sh`,
+                `printf '%s\\n' ${$.escapeArg(unit)} > /etc/systemd/system/r1wifi-doctor-persist.service`,
+                `systemctl stop r1wifi-doctor.service 2>/dev/null; systemctl daemon-reload && systemctl enable --now r1wifi-doctor-persist.service && systemctl is-active r1wifi-doctor-persist.service`,
+            ].join(" && "),
+        )
+    })
+    .command("boot-driver", "Set up the NEXT boot (only) to use a driver build (dir: .ko files + load_order [+ firmware/]); doesn't reboot")
+    .arguments("<dir:string>")
+    .action(async ({ host, password }, dir) => {
+        await pushFailsafe(host, password)
+        await $`rsync -a --delete ${dir}/ ${host}:/tmp/r1wifi_boot_driver/`
+        await sudo(host, password, `${R1_DIR}/failsafe.sh boot_driver /tmp/r1wifi_boot_driver && systemctl is-enabled r1wifi-oneshot.service && cat /etc/modprobe.d/r1wifi-oneshot.conf`)
+        console.log("set up; it takes effect on the next reboot only (r1tool wifi sudo systemctl reboot)")
+    })
+    .command("record", "Start (or restart) the R1-side recorder: one JSON line every 10 s into ~/r1wifi_logs/record_<day>.jsonl")
+    .action(async ({ host, password }) => {
+        await pushFailsafe(host, password)
+        await sudo(
+            host,
+            password,
+            `systemctl stop r1wifi-record.service 2>/dev/null; systemctl reset-failed r1wifi-record 2>/dev/null; systemd-run --quiet --collect --unit=r1wifi-record ${R1_DIR}/failsafe.sh record 10 && systemctl is-active r1wifi-record`,
+        )
+    })
+    .command("persist-driver", "Install a driver build for every boot (stock kept as rtl8822ce.ko.stock next to it); --undo puts stock back. Takes effect at the next boot")
+    .arguments("[ko:string]")
+    .option("--undo", "restore the stock module")
+    .action(async ({ host, password, undo }, ko) => {
+        const dir = "/lib/modules/5.15.136-rt-tegra/updates/drivers/net/wireless/realtek/rtl8822ce"
+        if (undo) {
+            await sudo(host, password, `test -f ${dir}/rtl8822ce.ko.stock && mv -f ${dir}/rtl8822ce.ko.stock ${dir}/rtl8822ce.ko && depmod -a && modinfo -F srcversion ${dir}/rtl8822ce.ko`)
+            return
+        }
+        if (!ko) {
+            throw new Error("give the .ko to install")
+        }
+        await $`scp -q ${ko} ${host}:/tmp/rtl8822ce.persist.ko`
+        await sudo(
+            host,
+            password,
+            `test -f ${dir}/rtl8822ce.ko.stock || cp -p ${dir}/rtl8822ce.ko ${dir}/rtl8822ce.ko.stock; install -m 644 /tmp/rtl8822ce.persist.ko ${dir}/rtl8822ce.ko && depmod -a && echo "installed: $(modinfo -F srcversion ${dir}/rtl8822ce.ko) (stock backup: $(modinfo -F srcversion ${dir}/rtl8822ce.ko.stock))"`,
+        )
+    })
+    .command("test-timer", "Prove a root timer fires unattended: the reboot timer's mechanism, running `touch` instead")
+    .action(async ({ host, password }) => {
+        await sudo(
+            host,
+            password,
+            `rm -f ${R1_DIR}/timer_fired; systemd-run --quiet --collect --unit=r1wifi-timertest --on-active=15s /usr/bin/touch ${R1_DIR}/timer_fired`,
+        )
+        await $.sleep("20s")
+        const fired = await ssh(host, `stat -c '%U %y' ${R1_DIR}/timer_fired`).noThrow().text()
+        console.log(fired ? `fired: ${fired.trim()} (owner root = ran as root, nobody typed a password)` : "DID NOT FIRE")
+        if (!fired.startsWith("root")) {
+            Deno.exit(1)
+        }
+    })
+    .command("monitor", "Append the link's state and the driver's RX counters to a JSONL file, with a periodic bench")
+    .option("--out <file:string>", "JSONL file", { required: true })
+    .option("--every <seconds:integer>", "sample period", { default: 30 })
+    .option("--bench-every <minutes:integer>", "run `bench` (needs --from) this often; 0 = never", { default: 15 })
+    .option("--from <host:string>", "iperf3 client host for the bench")
+    .option("--iperf <path:string>", "iperf3 binary on the client", { default: "iperf3" })
+    .action(async ({ host, out, every, benchEvery, from, iperf }) => {
+        const probe = [
+            "echo bssid=$(iw dev wlan0 link | awk '/Connected/{print $3}')",
+            "iw dev wlan0 link | awk -F': ' '/freq|signal|rx bitrate|tx bitrate/{gsub(/^[ \\t]+/,\"\",$1); gsub(/ /,\"_\",$1); print $1\"=\"$2}'",
+            "sed -n -E 's/.*dropped by Driver: ([0-9]+)/drv_dropped=\\1/p; s/.*Seq_Num Less.*: ([0-9]+)/drv_seq_behind=\\1/p; s/.*Reorder Time-out.*: ([0-9]+)/drv_reorder_timeout=\\1/p; s/.*Packet Loss Counts: ([0-9]+)/drv_lost=\\1/p' /proc/net/rtl88x2ce/wlan0/trx_info",
+            "sed -n -E 's/data_rx_cnt :\\s*([0-9]+)/rx_data=\\1/p; s/duplicate_cnt :\\s*([0-9]+)/rx_dup=\\1/p' /proc/net/rtl88x2ce/wlan0/rx_stat",
+        ].join("; ")
+        let lastBench = 0
+        let stuckSamples = 0
+        const diagFiles = "rx_signal rx_stat trx_info rx_logs all_sta_info sta_tp_info btcoex rx_ampdu napi_info"
+        while (true) {
+            const sample = { t: new Date().toISOString() }
+            const text = await ssh(host, probe).timeout("20s").noThrow().text()
+            for (const line of text.split("\n")) {
+                const at = line.indexOf("=")
+                if (at > 0) {
+                    sample[line.slice(0, at)] = line.slice(at + 1).trim()
+                }
+            }
+            if (from && benchEvery > 0 && Date.now() - lastBench > benchEvery * 60_000) {
+                lastBench = Date.now()
+                const bench = await $`${Deno.execPath()} run -A ${here}/r1tool wifi bench --host ${host} --from ${from} --iperf ${iperf} --seconds 8`
+                    .timeout("90s").noThrow().text()
+                try {
+                    Object.assign(sample, JSON.parse(bench.trim().split("\n").pop()))
+                } catch {
+                    sample.bench_error = bench.slice(-200)
+                }
+            }
+            // the overnight failure: the AP sends to the R1 at VHT MCS0, one stream, for hours; capture the driver's view once per episode
+            stuckSamples = /VHT-MCS 0 .*VHT-NSS 1/.test(sample.rx_bitrate ?? "") ? stuckSamples + 1 : 0
+            if (stuckSamples == 4) {
+                const dir = `${out.replace(/\.jsonl$/, "")}_stuck_${sample.t.replace(/[:.]/g, "-")}`
+                await Deno.mkdir(dir, { recursive: true })
+                for (const file of diagFiles.split(" ")) {
+                    const text = await ssh(host, `cat /proc/net/rtl88x2ce/wlan0/${file}`).timeout("20s").noThrow().text()
+                    await Deno.writeTextFile(`${dir}/${file}.txt`, text)
+                }
+                sample.stuck_diag = dir
+            }
+            sample.stuck_samples = stuckSamples
+            await Deno.writeTextFile(out, JSON.stringify(sample) + "\n", { append: true })
+            await $.sleep(`${every}s`)
+        }
+    })
+    .command("try-driver", "Swap in a driver build (insmod, nothing installed); back to the stock driver if not online in 90 s")
+    .arguments("<kind:string> <dir:string> [params...:string]")
+    .action(async ({ host, password }, kind, dir, ...params) => {
+        if (!["stock", "vendor", "rtw88"].includes(kind)) {
+            throw new Error("kind is stock (reload the installed driver; dir ignored), vendor (dir/rtl8822ce.ko) or rtw88 (dir/rtw88_*.ko + dir/firmware/rtw88/)")
+        }
+        const remote = `${R1_DIR}/try_${kind}`
+        await pushFailsafe(host, password)
+        await ssh(host, `mkdir -p /tmp/r1wifi_try_${kind}`)
+        if (kind != "stock") {
+            await $`rsync -a --delete ${dir}/ ${host}:/tmp/r1wifi_try_${kind}/`
+        }
+        await sudo(host, password, `rm -rf ${remote} && mv /tmp/r1wifi_try_${kind} ${remote} && chown -R root:root ${remote}`)
+        const before = Number((await ssh(host, `wc -l < ${R1_DIR}/log`).text()).trim())
+        // its own unit: the swap drops Wi-Fi, and this ssh with it
+        await sudo(
+            host,
+            password,
+            `systemctl reset-failed r1wifi-trydriver 2>/dev/null; systemd-run --quiet --collect --unit=r1wifi-trydriver ${R1_DIR}/failsafe.sh try_driver ${kind} ${remote} ${params.join(" ")}`,
+        )
+        console.log("swapping; waiting for the R1 to answer again")
+        for (let i = 0; i < 60; i++) {
+            await $.sleep("5s")
+            const log = await ssh(host, `tail -n +${before + 1} ${R1_DIR}/log | grep try_driver | tail -1`).timeout("10s").noThrow().text()
+            if (/online with|-> restore/.test(log)) {
+                console.log(log.trim())
+                return
+            }
+        }
+        console.log("no answer in 5 min: the watchdog/reboot backstops are in charge")
+    })
+    .command("sudo", "Run a command as root on the R1 (password piped, never prompts)")
+    .arguments("<cmd...:string>")
+    .action(async ({ host, password }, ...cmd) => {
+        await sudo(host, password, cmd.join(" "))
+    })
+    .command("bench", "iperf3 TCP toward the R1 and from it, plus the link's rates")
+    .option("--seconds <seconds:integer>", "per direction", { default: 10 })
+    .option("--target <ip:string>", "the R1's address the client dials (default: its wlan0 address)")
+    .option("--from <host:string>", "run the iperf3 client on this ssh host instead of here")
+    .option("--parallel <n:integer>", "parallel TCP streams", { default: 4 })
+    .option("--iperf <path:string>", "iperf3 binary on the client", { default: "iperf3" })
+    .action(async ({ host, seconds, target, from, parallel, iperf }) => {
+        target ??= (await ssh(host, "ip -4 -o addr show wlan0 | awk '{print $4}' | cut -d/ -f1").text()).trim()
+        await ssh(host, "iperf3 -s -D -1 >/dev/null 2>&1; sleep 0.5").noThrow()
+        const client = (reverse) => {
+            const cmd = `${iperf} -c ${target} -t ${seconds} -P ${parallel} -J ${reverse ? "-R" : ""}`
+            return from ? ssh(from, cmd) : $.raw`${cmd}`
+        }
+        const rate = (json) => (JSON.parse(json).end.sum_received.bits_per_second / 1e6).toFixed(1)
+        const toward = rate(await client(false).text())
+        await ssh(host, "iperf3 -s -D -1 >/dev/null 2>&1; sleep 0.5")
+        const from_r1 = rate(await client(true).text())
+        const link = await ssh(host, "iw dev wlan0 link | grep -E 'freq|signal|bitrate' | tr -s '\\t\\n' '  '").text()
+        console.log(JSON.stringify({ toward_r1_mbps: Number(toward), from_r1_mbps: Number(from_r1), link: link.trim() }))
+    })
+
+// what DimOS needs on the R1 beyond a plain shell: ROS 2 humble, Galaxea's messages (hdas_msg, built in ~/galaxea-dimos) and
+// the HDAS's ROS domain (it boots on domain 0)
+const ROS_ENV = `source /opt/ros/humble/setup.bash; source ~/galaxea-dimos/install/setup.bash; export ROS_DOMAIN_ID=0 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp`
+const DESKTOP_ENV = "~/.config/systemd/user/dimos-desktop.service.d/ros.conf"
+// variables a shell sets for itself, and PATH, which the Desktop unit sets on its own
+const SHELL_OWN = new Set(["PWD", "OLDPWD", "SHLVL", "_", "PATH"])
+
+/** Desktop's service gets the ROS environment (every blueprint it launches inherits it): the variables ROS's setup scripts
+ * set, worked out on the R1 and written into a user drop-in, since systemd runs no shell script for a unit's environment. */
+async function desktopEnvironment(host) {
+    const envOf = async (script) =>
+        new Map((await ssh(host, `env -i HOME="$HOME" bash -c ${$.escapeArg(`${script}; env -0`)}`).bytes())
+            .reduce((text, byte) => text + String.fromCharCode(byte), "").split("\0").filter(Boolean)
+            .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]))
+    const before = await envOf("true")
+    const after = await envOf(ROS_ENV)
+    const lines = [...after].filter(([name, value]) => !SHELL_OWN.has(name) && before.get(name) !== value)
+        .map(([name, value]) => `Environment="${name}=${value.replaceAll("%", "%%").replaceAll('"', '\\"')}"`)
+    if (!lines.some((line) => line.startsWith('Environment="AMENT_PREFIX_PATH='))) {
+        throw new Error(`sourcing ROS on the R1 set nothing: is /opt/ros/humble and ~/galaxea-dimos/install there?`)
+    }
+    const dropIn = ["# written by r1tool setup: ROS 2 + Galaxea's messages for every blueprint Desktop launches", "[Service]", ...lines, 'Environment="LCM_DEFAULT_URL=udpm://239.255.76.67:7767?ttl=0"', ""].join("\n")
+    await ssh(host, `mkdir -p $(dirname ${DESKTOP_ENV}) && cat > ${DESKTOP_ENV} && systemctl --user daemon-reload && systemctl --user restart dimos-desktop && systemctl --user is-active dimos-desktop`).stdinText(dropIn)
+    console.log(`Desktop's service now has the ROS environment (${lines.length} variables in ${DESKTOP_ENV}); Desktop restarted`)
+}
+
+const setup = new Command()
+    .description("Set the R1 up: Desktop's service gets the ROS environment its blueprints need (no sudo), and the fixed Wi-Fi driver from github.com/jeff-hykin/r1-rtl8822ce is installed for every boot (stock kept as a backup; takes effect at the next boot); --undo puts the stock driver back")
+    .option("--undo", "put the stock driver back")
+    .action(async ({ host, password, undo }) => {
+        if (!undo) {
+            await desktopEnvironment(host)
+            if ((await ssh(host, "sudo -S -p '' -v").stdinText(`${password}\n`).noThrow().quiet()).code != 0) {
+                throw new Error("the Wi-Fi driver needs sudo on the R1 and the password was refused: pass --password (or R1_SUDO_PASSWORD)")
+            }
+        }
+        const dir = "/lib/modules/5.15.136-rt-tegra/updates/drivers/net/wireless/realtek/rtl8822ce"
+        if (undo) {
+            await sudo(host, password, `test -f ${dir}/rtl8822ce.ko.stock && mv -f ${dir}/rtl8822ce.ko.stock ${dir}/rtl8822ce.ko && depmod -a && echo "stock back: $(modinfo -F srcversion ${dir}/rtl8822ce.ko) (next boot)"`)
+            return
+        }
+        const kernel = (await ssh(host, "uname -r").text()).trim()
+        const installed = (await ssh(host, `modinfo -F version ${dir}/rtl8822ce.ko`).text()).trim()
+        if (kernel != "5.15.136-rt-tegra" || !installed.startsWith("v5.14.0.4-250")) {
+            throw new Error(`the fixed driver is built for kernel 5.15.136-rt-tegra with rtl8822ce v5.14.0.4-250; this R1 has ${kernel}, ${installed}`)
+        }
+        // the module the fix was tested with, checked against the repo's SHA256SUMS
+        const base = "https://raw.githubusercontent.com/jeff-hykin/r1-rtl8822ce/main/prebuilt"
+        const name = "rtl8822ce-5.15.136-rt-tegra-v5.14.0.4-250-keepbss.ko"
+        const tmp = await Deno.makeTempDir()
+        await $`curl -fsSL -o ${tmp}/${name} ${base}/${name}`
+        const sums = await $`curl -fsSL ${base}/SHA256SUMS`.text()
+        const want = sums.split("\n").find((line) => line.endsWith(name))?.split(/\s+/)[0]
+        const got = (await $`shasum -a 256 ${tmp}/${name}`.text()).split(/\s+/)[0]
+        if (!want || want != got) {
+            throw new Error(`checksum mismatch for ${name}: ${got} vs ${want}`)
+        }
+        await $`scp -q ${tmp}/${name} ${host}:/tmp/rtl8822ce.persist.ko`
+        await sudo(
+            host,
+            password,
+            `test -f ${dir}/rtl8822ce.ko.stock || cp -p ${dir}/rtl8822ce.ko ${dir}/rtl8822ce.ko.stock; install -m 644 /tmp/rtl8822ce.persist.ko ${dir}/rtl8822ce.ko && depmod -a && echo "installed fixed driver $(modinfo -F srcversion ${dir}/rtl8822ce.ko) for the next boot (stock backup $(strings ${dir}/rtl8822ce.ko.stock | sed -n "s/^srcversion=//p"); undo: r1tool setup --undo)"`,
+        )
+    })
+
+await hostOption(new Command().name("r1tool").description("R1 Pro chores, from your own machine"))
+    .action(function () {
+        this.showHelp()
+    })
+    .command("setup", setup)
+    .command("wifi", wifi)
+    .parse(Deno.args)
