@@ -298,10 +298,42 @@ const wifi = new Command()
         console.log(JSON.stringify({ toward_r1_mbps: Number(toward), from_r1_mbps: Number(from_r1), link: link.trim() }))
     })
 
+// what DimOS needs on the R1 beyond a plain shell: ROS 2 humble, Galaxea's messages (hdas_msg, built in ~/galaxea-dimos) and
+// the HDAS's ROS domain (it boots on domain 0)
+const ROS_ENV = `source /opt/ros/humble/setup.bash; source ~/galaxea-dimos/install/setup.bash; export ROS_DOMAIN_ID=0 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp`
+const DESKTOP_ENV = "~/.config/systemd/user/dimos-desktop.service.d/ros.conf"
+// variables a shell sets for itself, and PATH, which the Desktop unit sets on its own
+const SHELL_OWN = new Set(["PWD", "OLDPWD", "SHLVL", "_", "PATH"])
+
+/** Desktop's service gets the ROS environment (every blueprint it launches inherits it): the variables ROS's setup scripts
+ * set, worked out on the R1 and written into a user drop-in, since systemd runs no shell script for a unit's environment. */
+async function desktopEnvironment(host) {
+    const envOf = async (script) =>
+        new Map((await ssh(host, `env -i HOME="$HOME" bash -c ${$.escapeArg(`${script}; env -0`)}`).bytes())
+            .reduce((text, byte) => text + String.fromCharCode(byte), "").split("\0").filter(Boolean)
+            .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]))
+    const before = await envOf("true")
+    const after = await envOf(ROS_ENV)
+    const lines = [...after].filter(([name, value]) => !SHELL_OWN.has(name) && before.get(name) !== value)
+        .map(([name, value]) => `Environment="${name}=${value.replaceAll("%", "%%").replaceAll('"', '\\"')}"`)
+    if (!lines.some((line) => line.startsWith('Environment="AMENT_PREFIX_PATH='))) {
+        throw new Error(`sourcing ROS on the R1 set nothing: is /opt/ros/humble and ~/galaxea-dimos/install there?`)
+    }
+    const dropIn = ["# written by r1tool setup: ROS 2 + Galaxea's messages for every blueprint Desktop launches", "[Service]", ...lines, 'Environment="LCM_DEFAULT_URL=udpm://239.255.76.67:7767?ttl=0"', ""].join("\n")
+    await ssh(host, `mkdir -p $(dirname ${DESKTOP_ENV}) && cat > ${DESKTOP_ENV} && systemctl --user daemon-reload && systemctl --user restart dimos-desktop && systemctl --user is-active dimos-desktop`).stdinText(dropIn)
+    console.log(`Desktop's service now has the ROS environment (${lines.length} variables in ${DESKTOP_ENV}); Desktop restarted`)
+}
+
 const setup = new Command()
-    .description("Set the R1 up: installs the fixed Wi-Fi driver from github.com/jeff-hykin/r1-rtl8822ce for every boot (stock kept as a backup); --undo puts stock back. Takes effect at the next boot")
+    .description("Set the R1 up: Desktop's service gets the ROS environment its blueprints need (no sudo), and the fixed Wi-Fi driver from github.com/jeff-hykin/r1-rtl8822ce is installed for every boot (stock kept as a backup; takes effect at the next boot); --undo puts the stock driver back")
     .option("--undo", "put the stock driver back")
     .action(async ({ host, password, undo }) => {
+        if (!undo) {
+            await desktopEnvironment(host)
+            if ((await ssh(host, "sudo -S -p '' -v").stdinText(`${password}\n`).noThrow().quiet()).code != 0) {
+                throw new Error("the Wi-Fi driver needs sudo on the R1 and the password was refused: pass --password (or R1_SUDO_PASSWORD)")
+            }
+        }
         const dir = "/lib/modules/5.15.136-rt-tegra/updates/drivers/net/wireless/realtek/rtl8822ce"
         if (undo) {
             await sudo(host, password, `test -f ${dir}/rtl8822ce.ko.stock && mv -f ${dir}/rtl8822ce.ko.stock ${dir}/rtl8822ce.ko && depmod -a && echo "stock back: $(modinfo -F srcversion ${dir}/rtl8822ce.ko) (next boot)"`)
