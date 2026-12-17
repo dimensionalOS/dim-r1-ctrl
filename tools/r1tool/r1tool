@@ -321,7 +321,10 @@ async function desktopEnvironment(host) {
     }
     const dropIn = ["# written by r1tool setup: ROS 2 + Galaxea's messages for every blueprint Desktop launches", "[Service]", ...lines, 'Environment="LCM_DEFAULT_URL=udpm://239.255.76.67:7767?ttl=0"', ""].join("\n")
     await ssh(host, `mkdir -p $(dirname ${DESKTOP_ENV}) && cat > ${DESKTOP_ENV} && systemctl --user daemon-reload && systemctl --user restart dimos-desktop && systemctl --user is-active dimos-desktop`).stdinText(dropIn)
-    console.log(`Desktop's service now has the ROS environment (${lines.length} variables in ${DESKTOP_ENV}); Desktop restarted`)
+    // the dimos gateway (what launches blueprints) outlives a Desktop restart (KillMode=process): have it exit, and Desktop
+    // starts it again, with the new environment, when it's next needed
+    await ssh(host, `for i in $(seq 1 30); do curl -sf -m 2 -o /dev/null http://127.0.0.1:5555/gateways/dimos/healthz && break; sleep 1; done; curl -sf -m 10 -X POST http://127.0.0.1:5555/gateways/dimos/server/stop >/dev/null`)
+    console.log(`Desktop's service now has the ROS environment (${lines.length} variables in ${DESKTOP_ENV}); Desktop and its dimos gateway restarted`)
 }
 
 const setup = new Command()
